@@ -27,7 +27,7 @@ Add `include/` to the compiler's search path. The MIDI, routing, DSP, geometry, 
 | Include under `pm/` | Responsibility | Caller supplies |
 |---|---|---|
 | [midi/order.hpp](include/pm/midi/order.hpp) | Order MIDI events by frame, put ordinary CCs before notes at equal times | DPF-compatible event with `frame`, `size` and `data` |
-| [midi/file.hpp](include/pm/midi/file.hpp) | Encode a standard single-track MIDI file at 480 PPQ | Timed note events, tempo, optional minimum track length |
+| [midi/file.hpp](include/pm/midi/file.hpp) | Encode a standard single-track MIDI file at 480 PPQ | Timed notes and control changes, tempo, optional minimum track length |
 | [audio/event_queue.hpp](include/pm/audio/event_queue.hpp) | Transfer one snapshot of UI events per audio block | Event type and power-of-two capacity |
 | [engines/strike/surface.hpp](include/pm/engines/strike/surface.hpp) | Encode a strike and a position on one of several areas | Area enum, area count, XY and action |
 | [engines/strike/excitation.hpp](include/pm/engines/strike/excitation.hpp) | Edge overlap, force projection and additive impact pulses | Contact geometry, mode shapes, shear and a caller-owned ring buffer |
