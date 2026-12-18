@@ -6,8 +6,8 @@ namespace pm::ui {
 
 // The instrument supplies its colors. Text measurement and rendering belong
 // to the backend (e.g. Cairo or the standalone software canvas).
-enum Type { regular, bold, mono, title, smallBold };
-inline constexpr int sizes[] = {12, 13, 13, 16, 12};
+enum Type { regular, bold, mono, title, smallBold, tiny };
+inline constexpr int sizes[] = {12, 13, 13, 16, 12, 10};
 
 struct Palette {
     unsigned well, raised, edge, ink, paper, accent;
@@ -17,6 +17,16 @@ template<Palette colors>
 struct Painter {
     virtual void fill(Rect bounds, unsigned color, int radius = 0) = 0;
     virtual void line(int x, int y, int x2, int y2, unsigned color, double weight = 1.5) = 0;
+    virtual void arc(int x,int y,int r,double from,double to,unsigned color,double weight) {
+        int steps=std::max(1,int(std::ceil((to-from)*r*.65)));
+        int u=x+int(std::lround(r*std::cos(from))),v=y+int(std::lround(r*std::sin(from)));
+        for(int i=1;i<=steps;++i){
+            double a=from+(to-from)*i/steps;
+            int nextX=x+int(std::lround(r*std::cos(a))),nextY=y+int(std::lround(r*std::sin(a)));
+            line(u,v,nextX,nextY,color,weight);
+            u=nextX;v=nextY;
+        }
+    }
     virtual int measure(const char* label, Type type) = 0;
     virtual void text(int x, int y, const char* label, unsigned color, Type type = regular) = 0;
 

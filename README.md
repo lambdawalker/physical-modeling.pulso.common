@@ -31,14 +31,23 @@ Add `include/` to the compiler's search path. The MIDI, routing, DSP, geometry, 
 | [audio/outputs.hpp](include/pm/audio/outputs.hpp) | Reserve a fixed room pair and map each dry voice to stereo | Voice count, room position, actual output span |
 | [dsp/resonators.hpp](include/pm/dsp/resonators.hpp) | Driven resonator, contact noise, two quadrature mode variants | Excitation, frequency, loss, bend and hand sensitivity |
 | [dsp/radial_modes.hpp](include/pm/dsp/radial_modes.hpp) | Normalized membrane shape table | Generated with [membrane.py](tools/membrane.py) |
+| [dsp/variation.hpp](include/pm/dsp/variation.hpp) | Per-hit variation across the bounded parameter range | Base, limits, depth in percent and a signed random draw |
 | [dsp/rack_gestures.inc](include/pm/dsp/rack_gestures.inc) | Variable damping and lip contact | Rack gesture control indices and mode order |
 | [dsp/room.hpp](include/pm/dsp/room.hpp) | Four-delay hand-drum room | Rate, size 0–2, send and return mix |
 | [ui/geometry.hpp](include/pm/ui/geometry.hpp) | Logical canvas, rectangle and slider transforms | Actual drawable size and layout |
+| [ui/controls.hpp](include/pm/ui/controls.hpp) | Rotary controls, numeric entry, CC badges, vertical switches and scrollable preset slots | Parameter IDs, display units, MIDI mappings and write callbacks |
+| [ui/piano.hpp](include/pm/ui/piano.hpp) | Cuero keyboard, note labels, articulation header, key picking and scrolling | Instrument actions, stroke names, shortcuts and feedback |
 | [ui/painter.hpp](include/pm/ui/painter.hpp) | Text alignment, frames, buttons and tracks | Palette and native draw methods |
 | [ui/triangles.hpp](include/pm/ui/triangles.hpp) | Closest visible triangle and hit coordinates | Centered projected mesh, positive y up, and its articulation lookup |
 | [ui/software_surface.inc](include/pm/ui/software_surface.inc) | Cached fonts, rounded rectangles, antialiased strokes and a pixel buffer | Include after stb_truetype. Use a surface per editor. |
 | [ui/bgfx_renderer.hpp](include/pm/ui/bgfx_renderer.hpp) | Offscreen color and depth targets, shaders and readback | bgfx, mesh type, pose and one surface per editor |
 | [ui/file_drag.hpp](include/pm/ui/file_drag.hpp) | Native drag of a saved file to the host | [Implementation](src/file_drag.cpp), absolute UTF-8 filename and UI event loop |
+
+### Editing and variation
+
+Use the same `Dial` for painting and hit testing. A vertical drag starts at the current value. A click on the readout or controller badge starts `Entry`. Forward editing keys before handling performance shortcuts. Enter commits once, Escape cancels and Delete on a badge clears the override. Controller numbers 120–127 are reserved for MIDI channel mode. The product owns host gestures, parameter validation, mappings and persistence.
+
+Pass the base and both limits to `varied` in the same units. At 25% on a 0–100 scale, 60 spans 35–85 and 95 spans 70–100. Trimming the interval before drawing avoids bunching hits at a limit. A depth of 0% returns the base and 100% exposes the full range.
 
 ### Audio callback boundaries
 

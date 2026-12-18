@@ -3,6 +3,8 @@
 #include "pm/dsp/radial_modes.hpp"
 #include "pm/dsp/resonators.hpp"
 #include "pm/dsp/room.hpp"
+#include "pm/dsp/variation.hpp"
+#include "pm/ui/piano.hpp"
 #include "pm/midi/file.hpp"
 #include "pm/midi/order.hpp"
 #include "pm/ui/geometry.hpp"
@@ -145,6 +147,88 @@ void editor() {
     assert(pick(mesh, .2f, .2f) == 1 && pick(mesh, 1, 1) == -1);
 }
 
+void piano() {
+    using namespace pm::ui;
+    for(int i=0;i<7;++i){
+        auto t=variationSwitch(i);
+        assert(t.w==16&&t.h==26&&t.cy()==playDial(i).knob.cy());
+        for(int side:{-1,1}){
+            assert(t.contains(t.cx(),t.cy()+side*11));
+            assert(!t.contains(t.cx()+side*10,t.cy()));
+        }
+    }
+    RackPiano conga(30,84,3,12,0),bongo(30,36,2,12,0),bell(54,65,4,5,0);
+    assert(!conga.limit&&!bongo.limit&&!bell.limit);
+    assert(bongo.action(42)<0&&bongo.action(41)==35&&bell.action(0)==65);
+    for(int i=0;i<54;++i){
+        auto r=conga.keys[i].rect;
+        for(auto p:{&bongo,&bell}){
+            auto k=p->keys[i].rect;
+            assert(k.x==r.x&&k.y==r.y&&k.w==r.w&&k.h==r.h);
+            assert(p->indexAt(k.cx(),k.y+k.h-8)==i);
+        }
+    }
+    PairPiano pair;
+    for(int n=0;n<128;++n){
+        pair.shift=pair.keyboard().reveal(n,n);
+        auto r=pair.keyboard().keys[n].rect;
+        int x=r.cx(),y=r.y+r.h-7;
+        assert(pair.beginPiano(x,y)&&pair.endPiano(x,y)==n);
+    }
+    assert(pair.shift==pair.keyboard().limit);
+    auto t=pair.keyboard().thumb();
+    assert(pair.beginPiano(t.cx(),t.cy())&&pair.endPiano(0,t.cy())<0&&pair.shift==0);
+    assert(pair.beginPiano(600,680)&&pair.endPiano(500,680)<0&&pair.shift==100);
+    assert(pair.beginPiano(600,680));
+    pair.cancelPiano();
+    assert(pair.endPiano(600,680)<0);
+    pair.select(1,36);
+    auto s=Piano::step(0);
+    assert(pair.stepStroke(s.cx(),s.cy())&&pair.padIndex()==15);
+}
+
+void controls() {
+    using namespace pm::ui;
+    using pm::dsp::varied;
+    static_assert(varied(60,0,100,25,-1)==35 && varied(60,0,100,25,1)==85);
+    static_assert(varied(95,0,100,25,-1)==70 && varied(95,0,100,25,1)==100);
+    static_assert(varied(2,0,100,25,0)==13.5 && varied(60,0,100,0,1)==60);
+    static_assert(varied(-6,-48,6,100,-1)==-48 && varied(-6,-48,6,100,1)==6);
+    static_assert(varied(-6,-48,6,25,-1)==-19.5);
+    static_assert(editorKey(104,103,104,113,114,115)=='1');
+    Entry e;
+    float value=0;
+    int cc=-1;
+    auto key=[&](unsigned c){
+        return e.key(c,[&](int id,float v){assert(id==7);value=v;},
+                       [&](int id,int code){assert(id==9);cc=code;});
+    };
+    assert(!key('Q'));
+    e.begin(7,Entry::Value,{"dB",1});
+    for(unsigned c:{45,54,44,55,8,53,13})assert(key(c));
+    assert(value==-6.5f && !e.active());
+    e.begin(7,Entry::Value,{"Hz",1,200,true});
+    key('4');key('0');key('0');key(13);
+    assert(value==12);
+    e.begin(7,Entry::Value);
+    key('0');key(27);
+    assert(value==12 && !e.active());
+    e.begin(9,Entry::Controller);
+    key('1');key('2');key('0');key(13);
+    assert(e.invalid && e.active() && cc==-1);
+    key(8);key(8);key('1');key('9');key(13);
+    assert(!e.active() && cc==119);
+    e.begin(9,Entry::Controller);key(127);
+    assert(!e.active() && cc==-1);
+    Slots slots{{20,10,658,46},13,6};
+    slots.reveal(12);
+    assert(slots.first==7 && slots.hit(slots.cell(12).cx(),30)==12);
+    assert(slots.hit(25,30)==-2 && slots.first==6);
+    assert(!slots.scroll(45,80,1) && slots.first==6);
+    slots.reveal(0);
+    assert(slots.first==0 && slots.hit(slots.cell(0).cx(),30)==0);
+}
+
 int main() {
     using namespace pm::audio;
     routing<Outputs<13,4>>();
@@ -157,5 +241,7 @@ int main() {
     files();
     audio();
     editor();
+    controls();
+    piano();
     std::puts("Core MIDI, DSP, output routing and editor checks passed");
 }

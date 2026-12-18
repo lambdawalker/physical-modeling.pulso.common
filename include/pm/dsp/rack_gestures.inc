@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include "variation.hpp"
 // Included by rack engines after their gesture control indices, material
 // controls and modeOrder table. These are per-product automation contracts.
 
@@ -15,7 +16,8 @@ struct Opening {
         grip=initial=from;final=.01*g[endGrip];
         closed=initialContact=muted?1.:0.;
         delay=.001*g[openingDelay];
-        duration=.001*std::clamp(g[openingMs]*(1.+.005*g[openingVar]*variation),1.,1000.);
+        constexpr auto time=gestureControls[openingMs];
+        duration=.001*pm::dsp::varied(g[openingMs],time.low,time.high,g[openingVar],variation);
         elapsed=0;curve=int(g[openingCurve]);
     }
     void takeover(double target){

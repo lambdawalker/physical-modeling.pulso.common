@@ -9,15 +9,25 @@ struct PulsoSoftwareCanvas final : ui::Painter, pm::ui::SoftwareSurface {
     Buffer<uint32_t> under,backdrop;
     Buffer<float> depth;
     Buffer<int8_t> picks;
-    Face faces[5]={{regularFont,ui::sizes[ui::regular]},{heavyFont,ui::sizes[ui::bold]},
+    Face faces[6]={{regularFont,ui::sizes[ui::regular]},{heavyFont,ui::sizes[ui::bold]},
                   {monoFont,ui::sizes[ui::mono]},{heavyFont,ui::sizes[ui::title]},
-                  {heavyFont,ui::sizes[ui::smallBold]}};
+                  {heavyFont,ui::sizes[ui::smallBold]},{heavyFont,ui::sizes[ui::tiny]}};
     Mesh mesh;
     void fill(ui::Rect r,unsigned color,int radius=0) override {
         fillRect(r,color,radius);
     }
     void line(int x,int y,int x2,int y2,unsigned color,double weight=1.5) override {
         stroke(x,y,x2,y2,color,weight);
+    }
+    void arc(int x,int y,int r,double from,double to,unsigned color,double weight) override {
+        int n=std::max(1,int(std::ceil((to-from)*r*density*.5)));
+        double u=x+r*std::cos(from),v=y+r*std::sin(from);
+        for(int j=1;j<=n;++j){
+            double a=from+(to-from)*j/n;
+            double nextX=x+r*std::cos(a),nextY=y+r*std::sin(a);
+            stroke(u,v,nextX,nextY,color,weight);
+            u=nextX;v=nextY;
+        }
     }
     int measure(const char* s,ui::Type type) override {
         return int(std::lround(faces[type].width(s)/density));
