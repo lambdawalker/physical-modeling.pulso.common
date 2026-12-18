@@ -3,6 +3,8 @@
 #include "pm/dsp/radial_modes.hpp"
 #include "pm/dsp/resonators.hpp"
 #include "pm/dsp/room.hpp"
+#include "pm/dsp/variation.hpp"
+#include "pm/ui/controls.hpp"
 #include "pm/midi/file.hpp"
 #include "pm/midi/order.hpp"
 #include "pm/ui/geometry.hpp"
@@ -145,6 +147,48 @@ void editor() {
     assert(pick(mesh, .2f, .2f) == 1 && pick(mesh, 1, 1) == -1);
 }
 
+void controls() {
+    using namespace pm::ui;
+    using pm::dsp::varied;
+    static_assert(varied(60,0,100,25,-1)==35 && varied(60,0,100,25,1)==85);
+    static_assert(varied(95,0,100,25,-1)==70 && varied(95,0,100,25,1)==100);
+    static_assert(varied(2,0,100,25,0)==13.5 && varied(60,0,100,0,1)==60);
+    static_assert(varied(-6,-48,6,100,-1)==-48 && varied(-6,-48,6,100,1)==6);
+    static_assert(varied(-6,-48,6,25,-1)==-19.5);
+    static_assert(editorKey(104,103,104,113,114,115)=='1');
+    Entry e;
+    float value=0;
+    int cc=-1;
+    auto key=[&](unsigned c){
+        return e.key(c,[&](int id,float v){assert(id==7);value=v;},
+                       [&](int id,int code){assert(id==9);cc=code;});
+    };
+    assert(!key('Q'));
+    e.begin(7,Entry::Value,{"dB",1});
+    for(unsigned c:{45,54,44,55,8,53,13})assert(key(c));
+    assert(value==-6.5f && !e.active());
+    e.begin(7,Entry::Value,{"Hz",1,200,true});
+    key('4');key('0');key('0');key(13);
+    assert(value==12);
+    e.begin(7,Entry::Value);
+    key('0');key(27);
+    assert(value==12 && !e.active());
+    e.begin(9,Entry::Controller);
+    key('1');key('2');key('0');key(13);
+    assert(e.invalid && e.active() && cc==-1);
+    key(8);key(8);key('1');key('9');key(13);
+    assert(!e.active() && cc==119);
+    e.begin(9,Entry::Controller);key(127);
+    assert(!e.active() && cc==-1);
+    Slots slots{{20,10,658,46},13,6};
+    slots.reveal(12);
+    assert(slots.first==7 && slots.hit(slots.cell(12).cx(),30)==12);
+    assert(slots.hit(25,30)==-2 && slots.first==6);
+    assert(!slots.scroll(45,80,1) && slots.first==6);
+    slots.reveal(0);
+    assert(slots.first==0 && slots.hit(slots.cell(0).cx(),30)==0);
+}
+
 int main() {
     using namespace pm::audio;
     routing<Outputs<13,4>>();
@@ -157,5 +201,6 @@ int main() {
     files();
     audio();
     editor();
+    controls();
     std::puts("Core MIDI, DSP, output routing and editor checks passed");
 }
