@@ -52,7 +52,7 @@ def fonts():
         face = subset.load_font(font.path, opts)
         try:
             sub = subset.Subsetter(options=opts)
-            sub.populate(unicodes=range(32, 127))
+            sub.populate(unicodes=[*range(32, 127), 0xe1, 0xb7, 0x2033, 0x2212])
             sub.subset(face)
             buf = BytesIO()
             face.save(buf)
@@ -82,10 +82,13 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--alias")
     parser.add_argument("--namespace")
-    parser.add_argument("--no-fonts", action="store_true")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--no-fonts", action="store_true")
+    selection.add_argument("--fonts-only", action="store_true",
+                           help="For products which directly include their engine headers")
     args = parser.parse_args()
     try:
-        files = generate_source(args.project, args.alias, args.namespace)
+        files = {} if args.fonts_only else generate_source(args.project, args.alias, args.namespace)
         if not args.no_fonts:
             files["font.inc"] = fonts()
         write_files(args.out, files)

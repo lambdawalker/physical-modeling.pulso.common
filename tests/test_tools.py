@@ -54,6 +54,17 @@ DISTRHO_PLUGIN_NUM_OUTPUTS==8''')
         self.assertEqual(len(report["issues"]), 4)
         self.assertTrue(any(item["source"] == "Source/Engine.hpp" for item in report["shared"]))
 
+    def test_pulso_consumer_workflow_pin(self):
+        from unittest.mock import patch
+        flow = self.project / ".github/workflows/release.yml"
+        flow.parent.mkdir(parents=True)
+        uses = "uses: lambdawalker/physical-modeling.pulso.common/.github/workflows/build-vst.yml@"
+        with patch("audit.pins", return_value={"Source/vendor/pulso/common": "a" * 40}):
+            flow.write_text(uses + "a" * 40)
+            self.assertFalse(audit(self.root)["projects"][0]["issues"])
+            flow.write_text(uses + "b" * 40)
+            self.assertIn("Common Git link", " ".join(audit(self.root)["projects"][0]["issues"]))
+
     def test_assets(self):
         files = generate_source(self.project)
         self.assertIn("using Test=Engine;", files["voice.inc"])

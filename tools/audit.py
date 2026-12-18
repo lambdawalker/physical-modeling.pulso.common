@@ -116,6 +116,13 @@ def audit(root):
             for path in re.findall(r'^\s*path\s*=\s*(Source/(?:DPF|vendor/[^\s]+))\s*$', modules, re.M):
                 if path not in p["pins"]:
                     p["issues"].append(f"Missing Git link for declared submodule {path}")
+        pin = p["pins"].get("Source/vendor/pulso/common")
+        release = directory / ".github/workflows/release.yml"
+        if pin and release.exists():
+            caller = source(release)
+            match = re.search(r"physical-modeling\.pulso\.common/\.github/workflows/build-vst\.yml@([^\s]+)", caller)
+            if match and match[1] != pin:
+                p["issues"].append("Shared build workflow differs from the Common Git link")
         for field in ("ids", "uris"):
             for value in p[field]:
                 key = (field, value)
@@ -135,6 +142,10 @@ def audit(root):
     for path in sorted({path for project in projects for path in project["pins"]}):
         # Only compare a dependency across consumers that declare it. A Cairo-only
         # project, for example, does not require the bgfx, bimg or bx modules.
+        # Art and Common support staggered upgrades. Check the actual workflow
+        # revision of each consumer instead of requiring lockstep releases.
+        if path in ("Source/vendor/pulso/art", "Source/vendor/pulso/common"):
+            continue
         versions = {p["pins"][path] for p in projects if path in p["pins"]}
         if len(versions) > 1:
             issues.append(f"Different submodule pins for {path}")

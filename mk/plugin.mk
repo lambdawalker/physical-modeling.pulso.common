@@ -7,7 +7,9 @@ ifeq ($(PORTABLE_UI),1)
 UI_TYPE = opengl
 else
 UI_TYPE = cairo
+ifneq ($(PULSO_BGFX),0)
 include $(PULSO_COMMON)/mk/graphics.mk
+endif
 endif
 NAME = $(PRODUCT)
 FILES_DSP = $(PRODUCT).cpp
@@ -27,13 +29,16 @@ ifeq ($(WINDOWS),true)
 EXTRA_UI_LIBS += -lole32 -lshell32 -luuid
 endif
 else
-EXTRA_UI_LIBS += build/bgfx.o build/bimg.o build/bx.o -l:libcairo.so.2 -l:libX11.so.6 -l:libX11-xcb.so.1 -l:libxcb.so.1 -ldl -pthread -l:libXext.so.6 -l:libXrandr.so.2
+EXTRA_UI_LIBS += -l:libcairo.so.2 -l:libX11.so.6 -l:libX11-xcb.so.1 -l:libxcb.so.1 -ldl -pthread -l:libXext.so.6 -l:libXrandr.so.2
+ifneq ($(PULSO_BGFX),0)
+EXTRA_UI_LIBS := build/bgfx.o build/bimg.o build/bx.o $(EXTRA_UI_LIBS)
 BUILD_CXX_FLAGS += -Ivendor/bgfx/include
 $(BUILD_DIR)/Editor.cpp.o: build/bgfx.o build/bimg.o build/bx.o
 ifneq ($(wildcard tests/render-test.cpp),)
 render-test: graphics
 	$(CXX) -std=c++20 -O2 -Ivendor/bgfx/include -I. tests/render-test.cpp $(EXTRA_UI_LIBS) -Wl,--gc-sections -o build/render-test
 	build/render-test
+endif
 endif
 endif
 ifeq ($(MULTI),1)

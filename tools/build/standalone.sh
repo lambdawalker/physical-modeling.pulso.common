@@ -6,7 +6,8 @@ target=${2:?expected linux, win, aarch64 or x86_64}
 common=../vendor/pulso/common
 d="${DEPS:-/tmp/stand}"
 export PATH="$d:$PATH"
-"$d/.venv/bin/python" "$common/tools/generate_includes.py" ../.. --out .
+shift 2
+"$d/.venv/bin/python" "$common/tools/generate_includes.py" ../.. --out . "$@"
 flags=(-std=c++20 -O2 -I.. -I"$common/include" -I"$d/SDL/include" -fno-exceptions -fno-rtti main.cpp "$common/src/file_drag.cpp")
 mkdir -p out
 case "$target" in
