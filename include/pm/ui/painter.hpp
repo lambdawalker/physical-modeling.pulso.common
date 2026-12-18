@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+#include "geometry.hpp"
+
+namespace pm::ui {
+
+// The instrument supplies its colors. Text measurement and rendering belong
+// to the backend (e.g. Cairo or the standalone software canvas).
+enum Type { regular, bold, mono, title, smallBold };
+inline constexpr int sizes[] = {12, 13, 13, 16, 12};
+
+struct Palette {
+    unsigned well, raised, edge, ink, paper, accent;
+};
+
+template<Palette colors>
+struct Painter {
+    virtual void fill(Rect bounds, unsigned color, int radius = 0) = 0;
+    virtual void line(int x, int y, int x2, int y2, unsigned color, double weight = 1.5) = 0;
+    virtual int measure(const char* label, Type type) = 0;
+    virtual void text(int x, int y, const char* label, unsigned color, Type type = regular) = 0;
+
+    void center(Rect r, const char* label, unsigned color, Type type = smallBold) {
+        text(r.cx() - measure(label, type)/2, r.cy() + (sizes[type]+1)/3, label, color, type);
+    }
+    void right(int x, int y, const char* label, unsigned color, Type type = mono) {
+        text(x - measure(label, type), y, label, color, type);
+    }
+    void frame(Rect r, unsigned color, int radius = 8, unsigned border = colors.edge) {
+        fill(r, border, radius);
+        fill(r.inset(1), color, std::max(0, radius-1));
+    }
+    void button(Rect r, const char* label, bool on = false) {
+        frame(r, on ? colors.accent : colors.raised, 6, on ? colors.accent : colors.edge);
+        center(r, label, on ? colors.ink : colors.paper);
+    }
+    void track(Track span, int y, int x, unsigned color) {
+        fill({span.left-6, y-3, span.right-span.left+12, 6}, colors.well, 3);
+        fill({x-7, y-7, 14, 14}, colors.well, 7);
+        fill({x-5, y-5, 10, 10}, color, 5);
+    }
+
+protected:
+    ~Painter() = default;
+};
+
+} // namespace pm::ui

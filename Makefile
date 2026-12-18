@@ -1,0 +1,34 @@
+# Only builds the common library's test executables.
+CXX ?= c++
+PYTHON ?= python3
+WORKSPACE ?= ..
+COMMON_FLAGS = -std=c++20 -Wall -Wextra -Werror -O2 -fno-exceptions -fno-rtti -Iinclude
+HEADERS = $(wildcard include/pm/*/*.hpp include/pm/ui/detail/*.hpp)
+
+.PHONY: test compare audit graphics drag
+test: build/core build/adapter
+	./build/adapter
+	./build/core
+	$(PYTHON) -B -m unittest discover -s tests -p 'test_*.py'
+
+build/core: tests/core.cpp $(HEADERS)
+build/adapter: examples/adapter.cpp $(HEADERS)
+build/core build/adapter:
+	mkdir -p build
+	$(CXX) $(CPPFLAGS) $(COMMON_FLAGS) $(CXXFLAGS) -UNDEBUG $< -o $@
+
+audit:
+	$(PYTHON) -B tools/audit.py --strict "$(WORKSPACE)"
+
+compare:
+	CXX="$(CXX)" $(PYTHON) -B tests/compare.py "$(WORKSPACE)"
+
+# Optional integrations. Supply your own matching bgfx headers and objects.
+graphics:
+	mkdir -p build
+	$(CXX) $(CPPFLAGS) $(COMMON_FLAGS) $(CXXFLAGS) -UNDEBUG tests/graphics.cpp $(BGFX_LIBS) -o build/graphics
+	$(RUNNER) ./build/graphics
+
+drag:
+	mkdir -p build
+	$(CXX) $(CPPFLAGS) $(COMMON_FLAGS) $(CXXFLAGS) -c src/file_drag.cpp -o build/file_drag.o

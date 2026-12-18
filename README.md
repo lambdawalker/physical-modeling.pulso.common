@@ -1,0 +1,89 @@
+# Physical Modeling Common
+
+Reusable C++20 building blocks and offline tools for percussion plug-ins and standalone apps. The first consumers considered are Foundry, Madera, Cuero and Dueto. This project builds its own tests. The four instruments remain independent.
+
+[Workspace review and adoption plan](docs/Review.md) · [Small adapter example](examples/adapter.cpp) · [License](LICENSE)
+
+## Try it locally
+
+Use GNU Make, a C++20 compiler and Python 3.10 or newer. From the root of this repository run
+
+```sh
+make test
+make audit WORKSPACE=..
+make compare WORKSPACE=..
+```
+
+- `test` builds a tiny adapter and runs the C++ and Python tests. It works with no adjacent instrument projects or audio SDKs.
+- `audit` reads sibling DPF projects, checks common literal declarations, and reports byte-identical files and matching C++ declarations. For a machine-readable report run `python3 tools/audit.py .. --json --strict`. A single project directory is also accepted.
+- `compare` runs an optional side-by-side check against **trusted** instrument sources with GCC or Clang. It compiles isolated declarations and the reference comparison code in a temporary directory. It does not invoke the instrument makefiles or compile plug-in targets.
+
+Set `CXX` and `PYTHON` to select other tools. Build outputs stay in `build/`. None of these commands installs a plug-in, publishes anything or changes an instrument's sources.
+
+## Include what you need
+
+Add `include/` to the compiler's search path. The MIDI, routing, DSP, geometry, painting and picking headers use the standard library. File dragging and bgfx are optional integrations.
+
+| Include under `pm/` | Responsibility | Caller supplies |
+|---|---|---|
+| [midi/order.hpp](include/pm/midi/order.hpp) | Order MIDI events by frame, put ordinary CCs before notes at equal times | DPF-compatible event with `frame`, `size` and `data` |
+| [midi/file.hpp](include/pm/midi/file.hpp) | Encode a standard single-track MIDI file at 480 PPQ | Timed note events, tempo, optional minimum track length |
+| [audio/outputs.hpp](include/pm/audio/outputs.hpp) | Reserve a fixed room pair and map each dry voice to stereo | Voice count, room position, actual output span |
+| [dsp/resonators.hpp](include/pm/dsp/resonators.hpp) | Driven resonator, contact noise, two quadrature mode variants | Excitation, frequency, loss, bend and hand sensitivity |
+| [dsp/room.hpp](include/pm/dsp/room.hpp) | Four-delay hand-drum room | Rate, size 0–2, send and return mix |
+| [ui/geometry.hpp](include/pm/ui/geometry.hpp) | Logical canvas, rectangle and slider transforms | Actual drawable size and layout |
+| [ui/painter.hpp](include/pm/ui/painter.hpp) | Text alignment, frames, buttons and tracks | Palette and native draw methods |
+| [ui/triangles.hpp](include/pm/ui/triangles.hpp) | Closest visible triangle and hit coordinates | Centered projected mesh, positive y up, and its articulation lookup |
+| [ui/bgfx_renderer.hpp](include/pm/ui/bgfx_renderer.hpp) | Offscreen color and depth targets, shaders and readback | bgfx, mesh type, pose and one surface per editor |
+| [ui/file_drag.hpp](include/pm/ui/file_drag.hpp) | Native drag of a saved file to the host | [Implementation](src/file_drag.cpp), absolute UTF-8 filename and UI event loop |
+
+### Audio callback boundaries
+
+Keep `EventOrder`, DSP state and delay lines in the processor. Use the returned event pointer only for the current block. Sorted input aliases the source. The default 512-event scratch capacity matches the existing DPF adapters. An oversized block passes through intact in its original order. Size the template for any host that can exceed this limit.
+
+```cpp
+#include <pm/audio/outputs.hpp>
+#include <pm/midi/order.hpp>
+
+using Ports = pm::audio::Outputs<13, 4>;
+static_assert(Ports::channels == 28);
+static_assert(Ports::room == 4 && Ports::pair(4) == 5);
+```
+
+Indices are zero-based. Pass the actual output count to `Ports::Block`, then call `valid()` or `clear(frames)` and handle failure before dereferencing stereo pointers. The caller still owns buffers and frame lengths. Keep the existing stereo sum, limiter, note map, CC mapping and product parameter IDs in the instrument. See [the compilable example](examples/adapter.cpp).
+
+DSP sample rates are positive and expressed in Hz. Time constants are in seconds. Contact position and hardness use 0–1. The original tuning and loss conventions are distinct, as described in [the review](docs/Review.md). The room takes about 256 KiB per instance. Allocate it once, set it up at the current rate and size, and clear its state on processor reset.
+
+MIDI export allocates memory and sorts a copy of the input on the editor or offline thread. Use zero-based channels, velocity zero for note release, and add the required end events. Equal ticks retain input order. An empty byte vector indicates invalid input. File destinations, kit formats and drag initiation remain product decisions.
+
+### Optional editor dependencies
+
+`make drag` compiles the platform adapter. On Linux it needs X11 development headers and `-lX11` at link time. Windows uses Ole32, Shell32 and UUID. The macOS implementation resolves Objective-C entry points at runtime. Create and destroy the object on the UI thread and call `poll()` during idle processing.
+
+The bgfx renderer accepts any mesh with `build(pose)` and a flat `triangles` vector of projected `x, y, z, color` vertices. The logical viewport defaults to 604 × 376. Share one renderer per plug-in library, pair each `open()` with `close(&surface)` and supply a separate surface for each editor. The caller provides a 32-bit pixel buffer with space for the requested width × height. The embedded shaders retain their [bgfx notice](third_party/bgfx-LICENSE).
+
+For a standalone renderer smoke test, point `CPPFLAGS` at bgfx headers and `BGFX_LIBS` at compatible, already-built objects. For example, under Linux with a sibling checkout and an existing graphics build
+
+```sh
+gfx=../Cuero/Source
+make graphics CPPFLAGS="-isystem $gfx/vendor/bgfx/include" \
+  BGFX_LIBS="$gfx/build/bgfx.o $gfx/build/bimg.o $gfx/build/bx.o -Wl,--gc-sections -lX11 -ldl -pthread" \
+  RUNNER="xvfb-run -a"
+```
+
+### Offline tools
+
+```sh
+python3 tools/generate_includes.py ../Cuero --out build/cuero --no-fonts
+python3 tools/check_vst3.py ../Cuero/bin/*.vst3
+python3 tools/check_vst3.py --platform win32 ../Foundry/bin/windows/*.vst3
+python3 tools/check_macos.py ../Madera/Source/standalone/out/Madera.app/Contents/MacOS/Madera
+```
+
+- [Generate includes](tools/generate_includes.py) adapts the existing scene marker and engine alias to any of these projects. Omit `--no-fonts` to embed the same Latin glyphs using Pillow, fontTools and DejaVu Sans. The destination is explicit. Existing generated files there can be replaced.
+- [Check VST3](tools/check_vst3.py) checks names, directories and nonempty modules by default. Use `--load` only on trusted native bundles to initialize each factory in its own subprocess and count classes. Supported layouts are Linux x86-64, Windows x64 and macOS.
+- [Check macOS](tools/check_macos.py) verifies executable page hashes for the two-slice, ad hoc signed Mach-O format used by the portable builds. It does not establish publisher identity, notarization or complete app-bundle validity.
+
+## Integration
+
+Pin a reviewed revision in one consumer first. Leave the other instruments on their current code until parity tests pass for the pilot. This repository does not fetch, update or vendor DPF or the bgfx source trees. The only redistributed graphics asset is the small set of compiled example shaders.
