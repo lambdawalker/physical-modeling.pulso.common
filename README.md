@@ -1,6 +1,6 @@
 # Pulso Common
 
-Reusable C++20 building blocks and offline tools for percussion plug-ins and standalone apps. In the Pulso workspace, `Common/` sits beside `Art/`, Foundry, Madera, Cuero, Dueto and Chispa. Each project builds independently.
+Reusable C++20 building blocks and offline tools for percussion plug-ins and standalone apps. In the Pulso workspace, `Common/` sits beside `Art/`, Foundry, Madera, Cuero, Dueto, Chispa and Semilla. Each project builds independently.
 
 [Workspace review and adoption plan](docs/Review.md) · [Small adapter example](examples/adapter.cpp) · [License](LICENSE)
 
@@ -95,7 +95,7 @@ This repository does not fetch, update or vendor DPF or the bgfx source trees. T
 
 Instruments pin [Common](https://github.com/lambdawalker/physical-modeling.pulso.common) and [Art](https://github.com/lambdawalker/physical-modeling.pulso.art) as Git submodules at `Source/vendor/pulso/common` and `Source/vendor/pulso/art`. Use `git submodule update --init --recursive` in a product checkout. The compiler uses these pinned directories even if you have other copies elsewhere.
 
-Each instrument supplies its own entry points, palette, model, parameter map, packaging metadata and acceptance tests. [plugin.mk](mk/plugin.mk) consumes `PRODUCT` and `PRODUCT_MACRO` from the product Makefile. The [build helpers](tools/build/) serve all five products. Invoke them through the product's existing `Source/standalone/setup.sh` and `scripts/build.sh` entry points. The Linux build uses a fresh external `DEPS` folder.
+Each instrument supplies its own entry points, palette, model, parameter map, packaging metadata and acceptance tests. [plugin.mk](mk/plugin.mk) consumes `PRODUCT` and `PRODUCT_MACRO` from the product Makefile. The [build helpers](tools/build/) serve all six products. Invoke them through the product's existing `Source/standalone/setup.sh` and `scripts/build.sh` entry points. The Linux build uses a fresh external `DEPS` folder.
 
 [The reusable build workflow](.github/workflows/build-vst.yml) accepts the product name, lower-case slug, Debian package name and an optional listening guide switch. It builds the stereo and Multi bundles, checks both libraries and exercises the installers on Linux, Windows and macOS with read-only repository permissions. Linux stages the exact sources, required submodules, fonts and VST3 checker as the native-inputs artifact. Windows uses the checker and macOS builds from those source files without a second clone. The instrument owns the gated publication job. For each upgrade, first publish the tested library commit, then update the Common Git link and the workflow's full commit reference together in each adopting instrument. The Art revision is independent.
 
@@ -104,6 +104,6 @@ For the optional `make compare` check, use full instrument checkouts. The tool r
 
 ### Software-rendered instruments
 
-Chispa uses the shared 2D software surface with its own timbales stage. It sets `PULSO_BGFX := 0` before including `mk/plugin.mk` to skip the GPU object build. The portable app includes its namespaced engine directly and passes `--fonts-only` to the standalone build helper. The default still generates both the voice alias and the fonts.
+Chispa and [Semilla](https://github.com/lambdawalker/physical-modeling.pulso.shakers) share the 2D software surface with product-specific stages for timbales and shakers. Both set `PULSO_BGFX := 0` before including `mk/plugin.mk` to skip the GPU object build. Each portable app includes its namespaced engine directly and passes `--fonts-only` to the standalone build helper. The default still generates both the voice alias and the fonts.
 
 Products can adopt Common and Art independently. The workspace audit checks each consumer's reusable workflow against its own Common Git link. External SDK version checks still apply.
