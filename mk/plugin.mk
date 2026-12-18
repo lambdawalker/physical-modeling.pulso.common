@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: MIT
+# Included from the instrument Source/Makefile after PRODUCT and PRODUCT_MACRO.
+.DEFAULT_GOAL := vst3
+PULSO_COMMON := vendor/pulso/common
+FILES_UI = Editor.cpp $(PULSO_COMMON)/src/file_drag.cpp
+ifeq ($(PORTABLE_UI),1)
+UI_TYPE = opengl
+else
+UI_TYPE = cairo
+include $(PULSO_COMMON)/mk/graphics.mk
+endif
+NAME = $(PRODUCT)
+FILES_DSP = $(PRODUCT).cpp
+DPF_PATH = DPF
+DPF_BUILD_DIR = build
+DPF_TARGET_DIR = ../bin
+ifeq ($(MULTI),1)
+NAME = $(PRODUCT)Multi
+DPF_BUILD_DIR = build-multi
+endif
+include DPF/Makefile.plugins.mk
+all: vst3
+BUILD_CXX_FLAGS += -std=c++20 -I$(PULSO_COMMON)/include
+ifeq ($(PORTABLE_UI),1)
+BUILD_CXX_FLAGS += -D$(PRODUCT_MACRO)_PORTABLE_UI -DNOMINMAX
+ifeq ($(WINDOWS),true)
+EXTRA_UI_LIBS += -lole32 -lshell32 -luuid
+endif
+else
+EXTRA_UI_LIBS += build/bgfx.o build/bimg.o build/bx.o -l:libcairo.so.2 -l:libX11.so.6 -l:libX11-xcb.so.1 -l:libxcb.so.1 -ldl -pthread -l:libXext.so.6 -l:libXrandr.so.2
+BUILD_CXX_FLAGS += -Ivendor/bgfx/include
+$(BUILD_DIR)/Editor.cpp.o: build/bgfx.o build/bimg.o build/bx.o
+ifneq ($(wildcard tests/render-test.cpp),)
+render-test: graphics
+	$(CXX) -std=c++20 -O2 -Ivendor/bgfx/include -I. tests/render-test.cpp $(EXTRA_UI_LIBS) -Wl,--gc-sections -o build/render-test
+	build/render-test
+endif
+endif
+ifeq ($(MULTI),1)
+BUILD_CXX_FLAGS += -D$(PRODUCT_MACRO)_MULTI
+endif

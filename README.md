@@ -1,6 +1,6 @@
-# Physical Modeling Common
+# Pulso Common
 
-Reusable C++20 building blocks and offline tools for percussion plug-ins and standalone apps. The first consumers considered are Foundry, Madera, Cuero and Dueto. This project builds its own tests. The four instruments remain independent.
+Reusable C++20 building blocks and offline tools for percussion plug-ins and standalone apps. In the Pulso workspace, `Common/` sits beside `Art/`, Foundry, Madera, Cuero and Dueto. Each project builds independently.
 
 [Workspace review and adoption plan](docs/Review.md) · [Small adapter example](examples/adapter.cpp) · [License](LICENSE)
 
@@ -80,10 +80,20 @@ python3 tools/check_vst3.py --platform win32 ../Foundry/bin/windows/*.vst3
 python3 tools/check_macos.py ../Madera/Source/standalone/out/Madera.app/Contents/MacOS/Madera
 ```
 
-- [Generate includes](tools/generate_includes.py) adapts the existing scene marker and engine alias to any of these projects. Omit `--no-fonts` to embed the same Latin glyphs using Pillow, fontTools and DejaVu Sans. The destination is explicit. Existing generated files there can be replaced.
+- [Generate includes](tools/generate_includes.py) generates the engine alias and optional fonts. Pulso editors include `Source/Art.hpp` directly. Earlier releases without that header still get a `mesh.inc` extracted from the old scene. Omit `--no-fonts` to embed the same Latin glyphs using Pillow, fontTools and DejaVu Sans. The destination is explicit. Existing generated files there can be replaced.
 - [Check VST3](tools/check_vst3.py) checks names, directories and nonempty modules by default. Use `--load` only on trusted native bundles to initialize each factory in its own subprocess and count classes. Supported layouts are Linux x86-64, Windows x64 and macOS.
 - [Check macOS](tools/check_macos.py) verifies executable page hashes for the two-slice, ad hoc signed Mach-O format used by the portable builds. It does not establish publisher identity, notarization or complete app-bundle validity.
 
 ## Integration
 
-Pin a reviewed revision in one consumer first. Leave the other instruments on their current code until parity tests pass for the pilot. This repository does not fetch, update or vendor DPF or the bgfx source trees. The only redistributed graphics asset is the small set of compiled example shaders.
+This repository does not fetch, update or vendor DPF or the bgfx source trees. The only redistributed graphics asset is the small set of compiled example shaders.
+
+## Build a Pulso instrument
+
+Instruments pin [Common](https://github.com/lambdawalker/physical-modeling.pulso.common) and [Art](https://github.com/lambdawalker/physical-modeling.pulso.art) as Git submodules at `Source/vendor/pulso/common` and `Source/vendor/pulso/art`. Use `git submodule update --init --recursive` in a product checkout. The compiler uses these pinned directories even if you have other copies elsewhere.
+
+Each instrument supplies its own entry points, palette, model, parameter map, packaging metadata and acceptance tests. [plugin.mk](mk/plugin.mk) consumes `PRODUCT` and `PRODUCT_MACRO` from the product Makefile. The [build helpers](tools/build/) serve all four products. Invoke them through the product's existing `Source/standalone/setup.sh` and `scripts/build.sh` entry points. The Linux build uses a fresh external `DEPS` folder.
+
+[The reusable build workflow](.github/workflows/build-vst.yml) accepts the product name, lower-case slug, Debian package name and an optional listening guide switch. It builds the stereo and Multi bundles, checks both libraries and exercises the installers on Linux, Windows and macOS with read-only repository permissions. The instrument owns tag validation and the gated publication job. For each upgrade, first publish the tested library commit, then update the Common Git link and the workflow's full commit reference together in each adopting instrument. The Art revision is independent.
+
+For the optional `make compare` check, use full instrument checkouts. The tool reads the last local implementation before migration from Git history and compares it with Common, without loading a plug-in.

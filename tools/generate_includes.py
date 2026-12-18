@@ -22,16 +22,21 @@ def generate_source(root: Path, alias: str | None = None, namespace: str | None 
     for ident in (alias, namespace):
         if not re.fullmatch(r"[a-zA-Z_][a-zA-Z_0-9]*", ident):
             raise ValueError(f"Expected a C++ identifier, got {ident!r}")
+    result = {
+        "voice.inc": 'struct MidiEvent {unsigned frame,size; unsigned char data[3];};\n'
+                     '#include "Engine.hpp"\n' + f'using {alias}=Engine;\n',
+    }
+    # Pulso editors include Art.hpp directly in both rendering paths.
+    # Earlier releases still embed geometry in Scene.hpp for extraction.
+    if (src / "Art.hpp").is_file():
+        return result
     scene = (src / "Scene.hpp").read_text(encoding="utf-8")
     start = re.search(r"^namespace " + namespace + r"\s*\{", scene, re.M)
     stop = re.search(r"^// One offscreen\b", scene, re.M)
     if not start or not stop or stop.start() <= start.start():
         raise ValueError("Expected the instrument namespace followed by the offscreen renderer marker")
-    return {
-        "voice.inc": 'struct MidiEvent {unsigned frame,size; unsigned char data[3];};\n'
-                     '#include "Engine.hpp"\n' + f'using {alias}=Engine;\n',
-        "mesh.inc": scene[start.start():stop.start()] + '}\n',
-    }
+    result["mesh.inc"] = scene[start.start():stop.start()] + '}\n'
+    return result
 
 
 def fonts():

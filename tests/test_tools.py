@@ -69,6 +69,11 @@ DISTRHO_PLUGIN_NUM_OUTPUTS==8''')
         with self.assertRaises(ValueError):
             generate_source(self.project, namespace="wrong")
 
+    def test_direct_art_header_needs_no_generated_geometry(self):
+        (self.src / "Art.hpp").write_text('#include "vendor/pulso/art/congas.hpp"\n')
+        (self.src / "Scene.hpp").write_text('#include "Art.hpp"\n')
+        self.assertEqual(set(generate_source(self.project)), {"voice.inc"})
+
     def test_bundles(self):
         bundle = self.root / "DemoMulti.vst3"
         for key, filename in (("linux", "x86_64-linux/DemoMulti.so"),

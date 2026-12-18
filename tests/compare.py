@@ -34,7 +34,24 @@ def fragments(src):
 
 
 def compare(root, tmp):
-    blocks = fragments(root / "Source")
+    src = root / "Source"
+    if not (src / "MidiOrder.hpp").exists():
+        # After migration compare against the last independent implementation,
+        # never against a second copy of the library under test.
+        git = ["git", "-C", str(root)]
+        migration = subprocess.check_output(
+            git + ["log", "-1", "--diff-filter=D", "--format=%H", "--", "Source/MidiOrder.hpp"],
+            text=True).strip()
+        if not migration:
+            raise ValueError(f"Need pre-migration history for {root}. Use a full checkout.")
+        src = tmp / root.name / "Source"
+        src.mkdir(parents=True)
+        for file in ("EditorLayout.hpp", "Engine.hpp", "Membrane.hpp", "MidiOrder.hpp"):
+            if file == "Membrane.hpp" and not (root / "Source" / file).exists():
+                continue
+            (src / file).write_bytes(subprocess.check_output(
+                git + ["show", f"{migration}^:Source/{file}"]))
+    blocks = fragments(src)
     tag = None
     if "struct ContactBand {" in blocks:
         tag = "CONTACT"
