@@ -1,0 +1,205 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+#include "controls.hpp"
+
+namespace pm::ui {
+
+// Keep the body of each key clear for the existing shortcut and articulation.
+// Stack the octave on narrow sharps. The note is the actual outbound MIDI key.
+inline void noteName(theme::Brush& g,Rect r,int note,bool black,unsigned color,bool stroke=false){
+    if(note<0||note>127||r.w<14)return;
+    constexpr const char* names[]={"C","C#","D","D#","E","F","F#","G","G#","A","A#","B"};
+    char s[8];
+    if(black&&r.w<23){
+        g.center({r.x,r.y+3,r.w,12},names[note%12],color,tiny);
+        std::snprintf(s,sizeof s,"%d",note/12-1);
+        g.center({r.x,r.y+15,r.w,11},s,color,tiny);
+    }else{
+        std::snprintf(s,sizeof s,"%s%d",names[note%12],note/12-1);
+        int top=black?r.y+4:r.y+std::max(r.h*61/100,r.h-(stroke?43:33));
+        if(g.measure(s,tiny)<=r.w)g.center({r.x,top,r.w,12},s,color,tiny);
+    }
+}
+
+// Cuero's key spacing stays fixed as players add instruments. The products
+// supply the actual MIDI note, typing shortcut and articulation for each cap.
+struct PianoLabel {
+    int midi;
+    char shortcut=0;
+    const char* stroke=nullptr;
+    bool phrase=false,unused=false,lit=false,chosen=false;
+};
+
+struct Piano {
+    static constexpr Rect frame{288,638,816,146},area=frame.inset(8);
+    static constexpr Rect rail{area.x,area.y+area.h-16,area.w,16};
+    static constexpr Rect articulation{16,638,260,146},fire{64,677,164,30};
+    static constexpr Rect step(int i){return {30+202*i,677,30,30};}
+    static constexpr int halfSharp=8;
+    // 31 white notes plus the leading half sharp fit the default frame.
+    static constexpr int pixels(int whites){return (whites*(area.w-halfSharp)+15)/31;}
+    static constexpr bool black(int n){return (0b010101001010>>(n%12))&1;}
+    struct Key {Rect rect;bool black;};
+    Key keys[128];
+    int count,offset,limit;
+
+    Piano(int first,int length,int scroll,int height=area.h):count(std::clamp(length,1,128)){
+        int whites=0;
+        for(int j=0;j<count;++j)if(!black(first+j))++whites;
+        int lead=black(first)?halfSharp:0,tail=black(first+count-1)?halfSharp:0;
+        int width=lead+pixels(whites)+tail;
+        limit=std::max(0,width-area.w);
+        offset=std::clamp(scroll,0,limit);
+        int start=area.x-offset,k=0;
+        height=std::min(height,area.h-(limit?18:0));
+        for(int j=0;j<count;++j){
+            bool sharp=black(first+j);
+            int edge=start+lead+pixels(k);
+            int x=sharp?edge-halfSharp:edge;
+            int right=sharp?edge+halfSharp:start+lead+pixels(k+1);
+            // Extend the white cap underneath a sharp at either end.
+            if(j==1&&lead)x=start;
+            if(j==count-2&&tail)right=start+width;
+            keys[j]={{x,area.y,right-x,sharp?height*61/100:height},sharp};
+            if(!sharp)++k;
+        }
+    }
+    int indexAt(int x,int y)const{
+        if(!area.contains(x,y))return -1;
+        for(bool sharp:{true,false})for(int j=0;j<count;++j)
+            if(keys[j].black==sharp&&keys[j].rect.contains(x,y))return j;
+        return -1;
+    }
+    int reveal(int first,int last)const{
+        auto l=keys[first].rect,r=keys[last].rect;
+        return std::clamp(offset+std::min(0,l.x-area.x)+std::max(0,r.x+r.w-area.x-area.w),0,limit);
+    }
+    Rect thumb()const{
+        int w=rail.w*rail.w/(rail.w+limit);
+        return {rail.x+(limit?offset*(rail.w-w)/limit:0),rail.y,w,rail.h};
+    }
+    int drag(int origin,int dx,bool onRail)const{
+        if(onRail&&limit)dx=-int(std::lround(double(dx)*limit/(rail.w-thumb().w)));
+        return std::clamp(origin-dx,0,limit);
+    }
+    int wheel(double steps)const{return std::clamp(offset-int(std::lround(steps*pixels(2))),0,limit);}
+    template<class Label>void paint(theme::Brush& g,Label label)const{
+        using namespace theme;
+        g.frame(frame,well);
+        for(bool sharp:{false,true})for(int j=0;j<count;++j){
+            auto [r,dark]=keys[j];
+            if(dark!=sharp)continue;
+            int end=std::min(r.x+r.w,area.x+area.w);
+            r.x=std::max(r.x,area.x);r.w=end-r.x;
+            if(r.w<3)continue;
+            if(!dark){r.x++;r.w-=2;}
+            auto [midi,shortcut,stroke,phrase,unused,lit,chosen]=label(j);
+            unsigned face=lit?amber:unused?(dark?well:raised):dark?well:phrase?teal:0xece6d9;
+            unsigned accent=chosen?amber:teal;
+            unsigned text=lit?ink:unused?muted:dark?(phrase?paper:accent):ink;
+            g.fill(r,unused?edge:lit?0xbf6c25:!dark||chosen?accent:0x4e504f,3);
+            g.fill({r.x,r.y,r.w,r.h-(dark?2:5)},face,3);
+            if(r.w<12)continue;
+            bool showStroke=stroke&&!dark&&r.w>=19&&r.h>=110;
+            noteName(g,r,midi,dark,lit?ink:unused?muted:dark?paper:0x454e50,showStroke);
+            char s[]={shortcut,0};
+            if(shortcut)g.center({r.x,r.y+r.h-19,r.w,15},s,text,mono);
+            if(showStroke)g.center({r.x,r.y+r.h-31,r.w,12},stroke,lit?ink:0x787266,tiny);
+        }
+        if(limit){
+            auto r=thumb();
+            g.fill({area.x,r.cy()-3,area.w,6},surface,3);
+            g.fill({r.x,r.cy()-5,r.w,10},0x424d51,5);
+            for(int i:{-5,0,5})g.fill({r.cx()+i-1,r.cy()-3,2,6},teal,1);
+        }
+    }
+    static void heading(theme::Brush& g,const char* part,const char* stroke){
+        using namespace theme;
+        g.frame(articulation,surface,10);
+        g.text(32,663,"ARTICULATION",sand,smallBold);
+        g.right(260,663,part,teal);
+        g.button(step(0),"<");g.button(step(1),">");
+        g.center(fire,stroke,paper,title);
+    }
+};
+
+// Six phrase triggers precede the single-stroke actions. Pad short banks
+// to Cuero's four octaves with inert keys, never with new MIDI bindings.
+struct RackPiano: Piano {
+    int phrases;
+    RackPiano(int first,int phraseBase,int slots,int group,int scroll,int height=area.h)
+        :Piano(first,6+std::max(48,std::min(phraseBase,(slots+1)*group)),scroll,height),
+         phrases(phraseBase){}
+    int action(int j)const{
+        if(j<0||j>=phrases+6)return -1;
+        return j<6?phrases+j:j-6;
+    }
+    int actionAt(int x,int y)const{return action(indexAt(x,y));}
+};
+
+// Two banks of eight pads and a scrollable 128-note MIDI view. The host
+// adapter decides what a tap or hold plays, including aliases and note-off.
+struct PairPiano {
+    int selected=0,stroke[2]{},shift=Piano::pixels(18)-Piano::halfSharp;
+    int pianoNote=-1;
+    bool scrolling=false;
+    Piano keyboard()const{return {0,128,shift};}
+    int noteAt(int x,int y)const{return keyboard().indexAt(x,y);}
+    void select(int d,int first){
+        selected=d;
+        shift=keyboard().reveal(first+8*d,first+8*d+7);
+    }
+    int padIndex()const{return 8*selected+stroke[selected];}
+    bool stepStroke(int x,int y){
+        for(int i=0;i<2;++i)if(Piano::step(i).contains(x,y)){
+            stroke[selected]=(stroke[selected]+(i?1:7))%8;
+            return true;
+        }
+        return false;
+    }
+    bool beginPiano(int x,int y){
+        if(!Piano::area.contains(x,y))return false;
+        auto p=keyboard();
+        startOffset=p.offset;
+        startX=x;startY=y;
+        pianoNote=p.indexAt(x,y);
+        scrolling=onRail=Piano::rail.contains(x,y);
+        if(onRail&&!p.thumb().contains(x,y)){
+            startX=p.thumb().cx();
+            movePiano(x);
+        }
+        return true;
+    }
+    bool movePiano(int x){
+        if(!onRail&&pianoNote<0)return false;
+        if(scrolling||std::abs(x-startX)>=5){
+            scrolling=true;
+            shift=keyboard().drag(startOffset,x-startX,onRail);
+        }
+        return true;
+    }
+    void cancelPiano(){
+        pianoNote=-1;
+        onRail=scrolling=false;
+    }
+    int endPiano(int x,int y){
+        bool tap=movePiano(x)&&!scrolling&&std::abs(y-startY)<6;
+        int note=tap&&pianoNote==noteAt(x,y)?pianoNote:-1;
+        cancelPiano();
+        return note;
+    }
+    void heading(theme::Brush& g,const char* part,const char* name,int midi,char key)const{
+        using namespace theme;
+        Piano::heading(g,part,name);
+        char label[20];
+        std::snprintf(label,sizeof label,"MIDI %d",midi);
+        g.center({36,724,108,32},label,sand,mono);
+        std::snprintf(label,sizeof label,"KEY %c",key);
+        g.center({148,724,108,32},label,teal,mono);
+    }
+private:
+    int startOffset=0,startX=0,startY=0;
+    bool onRail=false;
+};
+
+} // namespace pm::ui

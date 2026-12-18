@@ -181,8 +181,14 @@ constexpr Dial playDial(int j,bool variation=false){
     int x=r.cx()+(variation?42:-42);
     return {{x-22,r.y+39,44,44},{x-41,r.y+83,82,22},{x-31,r.y+19,62,19}};
 }
+constexpr Rect toggleAt(int x,int y){return {x-8,y-13,16,26};}
 constexpr Rect variationSwitch(int j){
-    auto r=playCell(j);return {r.cx()-13,r.y+52,26,16};
+    return toggleAt(playCell(j).cx(),playDial(j).knob.cy());
+}
+inline void paintSwitch(theme::Brush& g,Rect t,bool enabled){
+    using namespace theme;
+    g.fill(t,enabled?teal:edge,8);
+    g.fill({t.x+3,t.y+(enabled?3:13),10,10},enabled?ink:sand,5);
 }
 constexpr Dial rowDial(Rect r){
     return {{r.x+r.w-144,r.cy()-22,44,44},{r.x+r.w-96,r.cy()-14,96,28},
@@ -196,9 +202,7 @@ inline void pairTitle(theme::Brush& g,int j,const char* name,bool enabled){
     using namespace theme;
     auto r=playCell(j);
     g.center({r.x,r.y,r.w,17},name,paper,bold);
-    auto t=variationSwitch(j);
-    g.fill(t,enabled?teal:edge,8);
-    g.fill({t.x+(enabled?13:3),t.y+3,10,10},enabled?ink:sand,5);
+    paintSwitch(g,variationSwitch(j),enabled);
 }
 inline void playGrid(theme::Brush& g,const Entry& input,const char* message=nullptr){
     using namespace theme;
@@ -218,23 +222,6 @@ inline void playGrid(theme::Brush& g,const Entry& input,const char* message=null
         label(28,"Variation",teal,bold);
         label(55,"Drag up or down",sand);
         label(74,message?message:"Click a number or CC",sand);
-    }
-}
-
-// Keep the body of each key clear for the existing shortcut and articulation.
-// Stack the octave on narrow sharps. The note is the actual outbound MIDI key.
-inline void noteName(theme::Brush& g,Rect r,int note,bool black,unsigned color,bool stroke=false){
-    if(note<0||note>127||r.w<14)return;
-    constexpr const char* names[]={"C","C#","D","D#","E","F","F#","G","G#","A","A#","B"};
-    char s[8];
-    if(black&&r.w<23){
-        g.center({r.x,r.y+3,r.w,12},names[note%12],color,tiny);
-        std::snprintf(s,sizeof s,"%d",note/12-1);
-        g.center({r.x,r.y+15,r.w,11},s,color,tiny);
-    }else{
-        std::snprintf(s,sizeof s,"%s%d",names[note%12],note/12-1);
-        int top=black?r.y+4:r.y+r.h-(stroke?43:33);
-        if(g.measure(s,tiny)<=r.w)g.center({r.x,top,r.w,12},s,color,tiny);
     }
 }
 

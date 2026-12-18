@@ -4,7 +4,7 @@
 #include "pm/dsp/resonators.hpp"
 #include "pm/dsp/room.hpp"
 #include "pm/dsp/variation.hpp"
-#include "pm/ui/controls.hpp"
+#include "pm/ui/piano.hpp"
 #include "pm/midi/file.hpp"
 #include "pm/midi/order.hpp"
 #include "pm/ui/geometry.hpp"
@@ -147,6 +147,46 @@ void editor() {
     assert(pick(mesh, .2f, .2f) == 1 && pick(mesh, 1, 1) == -1);
 }
 
+void piano() {
+    using namespace pm::ui;
+    for(int i=0;i<7;++i){
+        auto t=variationSwitch(i);
+        assert(t.w==16&&t.h==26&&t.cy()==playDial(i).knob.cy());
+        for(int side:{-1,1}){
+            assert(t.contains(t.cx(),t.cy()+side*11));
+            assert(!t.contains(t.cx()+side*10,t.cy()));
+        }
+    }
+    RackPiano conga(30,84,3,12,0),bongo(30,36,2,12,0),bell(54,65,4,5,0);
+    assert(!conga.limit&&!bongo.limit&&!bell.limit);
+    assert(bongo.action(42)<0&&bongo.action(41)==35&&bell.action(0)==65);
+    for(int i=0;i<54;++i){
+        auto r=conga.keys[i].rect;
+        for(auto p:{&bongo,&bell}){
+            auto k=p->keys[i].rect;
+            assert(k.x==r.x&&k.y==r.y&&k.w==r.w&&k.h==r.h);
+            assert(p->indexAt(k.cx(),k.y+k.h-8)==i);
+        }
+    }
+    PairPiano pair;
+    for(int n=0;n<128;++n){
+        pair.shift=pair.keyboard().reveal(n,n);
+        auto r=pair.keyboard().keys[n].rect;
+        int x=r.cx(),y=r.y+r.h-7;
+        assert(pair.beginPiano(x,y)&&pair.endPiano(x,y)==n);
+    }
+    assert(pair.shift==pair.keyboard().limit);
+    auto t=pair.keyboard().thumb();
+    assert(pair.beginPiano(t.cx(),t.cy())&&pair.endPiano(0,t.cy())<0&&pair.shift==0);
+    assert(pair.beginPiano(600,680)&&pair.endPiano(500,680)<0&&pair.shift==100);
+    assert(pair.beginPiano(600,680));
+    pair.cancelPiano();
+    assert(pair.endPiano(600,680)<0);
+    pair.select(1,36);
+    auto s=Piano::step(0);
+    assert(pair.stepStroke(s.cx(),s.cy())&&pair.padIndex()==15);
+}
+
 void controls() {
     using namespace pm::ui;
     using pm::dsp::varied;
@@ -202,5 +242,6 @@ int main() {
     audio();
     editor();
     controls();
+    piano();
     std::puts("Core MIDI, DSP, output routing and editor checks passed");
 }
