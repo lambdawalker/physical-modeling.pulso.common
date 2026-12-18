@@ -31,9 +31,23 @@ jobs:
       DEPS: /tmp/pulso-deps
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        id: checkout
+        continue-on-error: true
         with:
-          submodules: recursive
           persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        if: steps.checkout.outcome == 'failure'
+        with:
+          persist-credentials: false
+      - name: Fetch pinned dependencies with retry
+        shell: bash
+        run: |
+          # Preserve completed submodules across transient network failures.
+          for delay in 0 5 15 30 60; do
+            sleep "$delay"
+            if git submodule update --init --recursive --depth 1; then exit 0; fi
+          done
+          exit 1
       - name: Check version
         run: |
           v=$(cat VERSION)
@@ -44,6 +58,15 @@ jobs:
             echo "::error file=VERSION::Tag $GITHUB_REF_NAME does not match VERSION. Expected v$v."
             exit 1
           fi
+      - name: Stage clean sources for the native jobs
+        run: |
+          mkdir -p "$RUNNER_TEMP/native" "$RUNNER_TEMP/transfer"
+          git archive HEAD Source packaging scripts/check-vst3.py VERSION LICENSE |
+            tar -xf - -C "$RUNNER_TEMP/native"
+          # macOS uses the portable editor, so only the stb headers are needed from bgfx.
+          tar --exclude-vcs -cf - Source/DPF Source/vendor/bgfx/3rdparty/stb Source/vendor/pulso |
+            tar -xf - -C "$RUNNER_TEMP/native"
+          cp Source/vendor/pulso/common/tools/check_vst3.py "$RUNNER_TEMP/transfer/"
       - name: Test release publishing offline
         run: scripts/test-release.sh
       - name: Install build tools
@@ -88,10 +111,14 @@ jobs:
           sudo env DEBIAN_FRONTEND=noninteractive apt-get purge -y "$DEBIAN_PACKAGE"
           test ! -L "$folder/$PRODUCT.vst3" && test ! -L "$folder/${PRODUCT}Multi.vst3"
           test -f "$folder/other.vst3"
+      - name: Include generated fonts and preserve executable permissions
+        run: |
+          cp Source/standalone/font.inc "$RUNNER_TEMP/native/Source/standalone/"
+          tar -C "$RUNNER_TEMP/native" -czf "$RUNNER_TEMP/transfer/source.tar.gz" .
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: editor-assets
-          path: Source/standalone/font.inc
+          name: native-inputs
+          path: ${{ runner.temp }}/transfer/
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -112,11 +139,10 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          persist-credentials: false
-      - name: Fetch the pinned VST3 checker
-        run: git submodule update --init Source/vendor/pulso/common
+          name: native-inputs
+          path: ${{ runner.temp }}/transfer
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: ${{ inputs.slug }}-packages
@@ -131,7 +157,7 @@ jobs:
           New-Item -Type File -Path "$folder\other.vst3"
           $p = Start-Process -FilePath $setup.FullName -ArgumentList "/S /VST3DIR=`"$folder`"" -PassThru -Wait
           if ($p.ExitCode -ne 0) { throw 'Installation failed' }
-          python scripts/check-vst3.py "$folder"
+          python "$env:RUNNER_TEMP\transfer\check_vst3.py" --load "$folder\${env:PRODUCT}.vst3" "$folder\${env:PRODUCT}Multi.vst3"
           if ($LASTEXITCODE -ne 0) { throw 'VST3 failed to load' }
           $env:SDL_AUDIODRIVER = 'dummy'
           $env:SDL_VIDEODRIVER = 'dummy'
@@ -145,14 +171,12 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-          submodules: recursive
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: editor-assets
-          path: Source/standalone
+          name: native-inputs
+          path: ${{ runner.temp }}/transfer
+      - name: Restore sources and pinned dependencies
+        run: tar -xzf "$RUNNER_TEMP/transfer/source.tar.gz"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: ${{ inputs.slug }}-packages

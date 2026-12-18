@@ -36,6 +36,9 @@ def fragments(src):
 def compare(root, tmp):
     src = root / "Source"
     if not (src / "MidiOrder.hpp").exists():
+        if not (src / "EditorLayout.hpp").exists():
+            print(root.name, "skipped (no legacy editor comparison fixture)")
+            return
         # After migration compare against the last independent implementation,
         # never against a second copy of the library under test.
         git = ["git", "-C", str(root)]

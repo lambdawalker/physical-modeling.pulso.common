@@ -111,6 +111,11 @@ def audit(root):
     for directory in discover(root):
         p = inspect_project(directory)
         projects.append(p)
+        if (directory / ".git").exists() and shutil.which("git"):
+            modules = source(directory / ".gitmodules")
+            for path in re.findall(r'^\s*path\s*=\s*(Source/(?:DPF|vendor/[^\s]+))\s*$', modules, re.M):
+                if path not in p["pins"]:
+                    p["issues"].append(f"Missing Git link for declared submodule {path}")
         for field in ("ids", "uris"):
             for value in p[field]:
                 key = (field, value)
@@ -128,8 +133,11 @@ def audit(root):
                     for label, block in shared_blocks(rel, data.decode("utf-8")):
                         groups[label, hashlib.sha256(block.encode()).hexdigest()].append(directory.name)
     for path in sorted({path for project in projects for path in project["pins"]}):
-        if len({p["pins"].get(path) for p in projects}) > 1:
-            issues.append(f"Different or missing submodule pins for {path}")
+        # Only compare a dependency across consumers that declare it. A Cairo-only
+        # project, for example, does not require the bgfx, bimg or bx modules.
+        versions = {p["pins"][path] for p in projects if path in p["pins"]}
+        if len(versions) > 1:
+            issues.append(f"Different submodule pins for {path}")
     duplicates = [dict(source=path, projects=names, sha256=digest)
                   for (path, digest), names in sorted(groups.items()) if len(names) > 1]
     return dict(projects=projects, shared=duplicates, issues=issues)

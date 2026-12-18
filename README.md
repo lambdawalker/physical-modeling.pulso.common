@@ -30,6 +30,8 @@ Add `include/` to the compiler's search path. The MIDI, routing, DSP, geometry, 
 | [midi/file.hpp](include/pm/midi/file.hpp) | Encode a standard single-track MIDI file at 480 PPQ | Timed note events, tempo, optional minimum track length |
 | [audio/outputs.hpp](include/pm/audio/outputs.hpp) | Reserve a fixed room pair and map each dry voice to stereo | Voice count, room position, actual output span |
 | [dsp/resonators.hpp](include/pm/dsp/resonators.hpp) | Driven resonator, contact noise, two quadrature mode variants | Excitation, frequency, loss, bend and hand sensitivity |
+| [dsp/radial_modes.hpp](include/pm/dsp/radial_modes.hpp) | Normalized membrane shape table | Generated with [membrane.py](tools/membrane.py) |
+| [dsp/rack_gestures.inc](include/pm/dsp/rack_gestures.inc) | Variable damping and lip contact | Rack gesture control indices and mode order |
 | [dsp/room.hpp](include/pm/dsp/room.hpp) | Four-delay hand-drum room | Rate, size 0–2, send and return mix |
 | [ui/geometry.hpp](include/pm/ui/geometry.hpp) | Logical canvas, rectangle and slider transforms | Actual drawable size and layout |
 | [ui/painter.hpp](include/pm/ui/painter.hpp) | Text alignment, frames, buttons and tracks | Palette and native draw methods |
@@ -94,6 +96,6 @@ Instruments pin [Common](https://github.com/lambdawalker/physical-modeling.pulso
 
 Each instrument supplies its own entry points, palette, model, parameter map, packaging metadata and acceptance tests. [plugin.mk](mk/plugin.mk) consumes `PRODUCT` and `PRODUCT_MACRO` from the product Makefile. The [build helpers](tools/build/) serve all four products. Invoke them through the product's existing `Source/standalone/setup.sh` and `scripts/build.sh` entry points. The Linux build uses a fresh external `DEPS` folder.
 
-[The reusable build workflow](.github/workflows/build-vst.yml) accepts the product name, lower-case slug, Debian package name and an optional listening guide switch. It builds the stereo and Multi bundles, checks both libraries and exercises the installers on Linux, Windows and macOS with read-only repository permissions. The instrument owns tag validation and the gated publication job. For each upgrade, first publish the tested library commit, then update the Common Git link and the workflow's full commit reference together in each adopting instrument. The Art revision is independent.
+[The reusable build workflow](.github/workflows/build-vst.yml) accepts the product name, lower-case slug, Debian package name and an optional listening guide switch. It builds the stereo and Multi bundles, checks both libraries and exercises the installers on Linux, Windows and macOS with read-only repository permissions. Linux stages the exact sources, required submodules, fonts and VST3 checker as the native-inputs artifact. Windows uses the checker and macOS builds from those source files without a second clone. The instrument owns the gated publication job. For each upgrade, first publish the tested library commit, then update the Common Git link and the workflow's full commit reference together in each adopting instrument. The Art revision is independent.
 
 For the optional `make compare` check, use full instrument checkouts. The tool reads the last local implementation before migration from Git history and compares it with Common, without loading a plug-in.

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "pm/audio/outputs.hpp"
+#include "pm/dsp/radial_modes.hpp"
 #include "pm/dsp/resonators.hpp"
 #include "pm/dsp/room.hpp"
 #include "pm/midi/file.hpp"
@@ -13,6 +14,8 @@
 #include <cstdio>
 #include <memory>
 #include <vector>
+
+static_assert(sizeof(pm::dsp::modes) / sizeof(pm::dsp::Radial) == 16);
 
 struct Event {
     unsigned frame, size;
