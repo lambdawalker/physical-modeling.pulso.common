@@ -180,6 +180,29 @@ jobs:
           if ($p.ExitCode -ne 0) { throw 'Installation failed' }
           uv run "$env:RUNNER_TEMP\transfer\check_vst3.py" --load "$folder\${env:PRODUCT}${suffix}.vst3" "$folder\${env:PRODUCT}Multi${suffix}.vst3"
           if ($LASTEXITCODE -ne 0) { throw 'VST3 failed to load' }
+          if ($suffix) {
+            $hive = [Microsoft.Win32.RegistryKey]::OpenBaseKey('CurrentUser', 'Registry32')
+            $keys = $hive.OpenSubKey('Software\Microsoft\Windows\CurrentVersion\Uninstall')
+            $key = $keys.GetSubKeyNames() | Where-Object { $keys.OpenSubKey($_).GetValue('VST3Dir') -eq $folder }
+            if (@($key).Count -ne 1) { throw 'Missing setup registration' }
+            $prior = @("$env:PRODUCT", "$($env:PRODUCT)Multi")
+            foreach ($stem in $prior) {
+              $dir = "$folder\$stem.vst3\Contents\x86_64-win"
+              New-Item -Type Directory -Path $dir -Force
+              Set-Content "$dir\$stem.vst3" -Value 'previous'
+            }
+            foreach ($cleanup in @('', '/REMOVEPREVIOUS')) {
+              $record = $hive.OpenSubKey("Software\Microsoft\Windows\CurrentVersion\Uninstall\$key", $true)
+              $record.SetValue('DisplayVersion', '0.1.0')
+              $record.DeleteValue('VersionedVST3')
+              $record.Close()
+              $p = Start-Process -FilePath $setup.FullName -ArgumentList "/S $cleanup /VST3DIR=`"$folder`"" -PassThru -Wait
+              if ($p.ExitCode -ne 0) { throw 'Upgrade failed' }
+              foreach ($stem in $prior) {
+                if ((Test-Path "$folder\$stem.vst3") -eq [bool]$cleanup) { throw 'Previous VST3 policy failed' }
+              }
+            }
+          }
           $env:SDL_AUDIODRIVER = 'dummy'
           $env:SDL_VIDEODRIVER = 'dummy'
           $p = Start-Process -FilePath "$app\$env:PRODUCT.exe" -ArgumentList '--test' -PassThru -Wait
@@ -214,6 +237,21 @@ jobs:
           folder="$RUNNER_TEMP/DAW plug-ins"
           hdiutil attach -quiet -nobrowse -mountpoint "$mount" dist/*.dmg
           "$mount/Install $PRODUCT.app/Contents/MacOS/Setup" --vst3-dir "$folder"
+          if [[ -f "$RUNNER_TEMP/transfer/versioned" ]]; then
+            for stem in "$PRODUCT" "${PRODUCT}Multi"; do
+              old="$folder/$stem.vst3"
+              ditto "$folder/$stem-$(cat VERSION).vst3" "$old"
+              plutil -replace CFBundleVersion -string 0.1.0 "$old/Contents/Info.plist"
+              plutil -replace CFBundleIdentifier -string "music.$SLUG.$stem.vst3" "$old/Contents/Info.plist"
+            done
+            for option in "" --remove-previous; do
+              plutil -replace CFBundleVersion -string 0.1.0 "$HOME/Applications/$PRODUCT.app/Contents/Info.plist"
+              "$mount/Install $PRODUCT.app/Contents/MacOS/Setup" --vst3-dir "$folder" $option
+              for stem in "$PRODUCT" "${PRODUCT}Multi"; do
+                if [[ -z "$option" ]]; then test -d "$folder/$stem.vst3"; else test ! -e "$folder/$stem.vst3"; fi
+              done
+            done
+          fi
           hdiutil detach "$mount"
           uv run scripts/check-vst3.py "$folder"
           SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=dummy "$HOME/Applications/$PRODUCT.app/Contents/MacOS/$PRODUCT" --test

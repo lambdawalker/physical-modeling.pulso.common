@@ -33,9 +33,10 @@ if [ "$RET" = false ] && [ -n "$previous" ] && [ -n "${2:-}" ] && dpkg --compare
         old="$name-$2.vst3"
         [ -L "$previous/$old" ] || old="$name.vst3"
         saved="$state/retained/$old"
-        if [ "$(readlink -- "$previous/$old")" = "$saved" ]; then
+        if [ "$(readlink -- "$previous/$old")" = "$saved" ] &&
+           [ "$(cat "$saved.version" 2>/dev/null || true)" = "$2" ]; then
             rm -- "$previous/$old"
-            rm -r -- "$saved"
+            rm -r -- "$saved" "$saved.version"
         fi
     done
 fi

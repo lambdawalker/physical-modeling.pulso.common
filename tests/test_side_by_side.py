@@ -59,6 +59,14 @@ db_stop() {{ :; }}
             else:
                 self.assertFalse(prior.is_symlink())
             self.assertEqual((folder / (stem + "-1.3.0.vst3") / "binary").read_text(), "new")
+        if suffix and keep == "false":
+            # A missing versioned pair must never cause cleanup of a legacy pair.
+            legacy = state / "retained/Cuero.vst3"
+            legacy.mkdir()
+            (legacy.parent / "Cuero.vst3.version").write_text("1.0.0\n")
+            (folder / legacy.name).symlink_to(legacy)
+            run("postinst", "configure", "1.2.0")
+            self.assertTrue((folder / legacy.name).is_dir())
         run("postrm", "remove")
         self.assertEqual(sentinel.read_text(), "keep")
         self.assertFalse((folder / "Cuero-1.3.0.vst3").is_symlink())

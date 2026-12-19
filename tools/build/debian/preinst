@@ -27,5 +27,6 @@ for name in @product@ @product@Multi; do
             exit 1
         }
     fi
+    printf '%s\n' "$2" > "$saved.version"
     ln -sfnT -- "$saved" "$dir/$old"
 done

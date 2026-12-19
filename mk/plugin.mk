@@ -21,7 +21,8 @@ NAME = $(PRODUCT)Multi
 DPF_BUILD_DIR = build-multi
 endif
 ifeq ($(PULSO_VERSIONED_VST3),1)
-PULSO_VERSION := $(strip $(file <../VERSION))
+# macOS ships GNU Make 3.81, which predates the file function.
+PULSO_VERSION := $(strip $(shell cat ../VERSION))
 ifeq ($(PULSO_VERSION),)
 $(error Expected a VST3 version in ../VERSION)
 endif
