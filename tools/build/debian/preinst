@@ -1,0 +1,31 @@
+#!/bin/sh
+# dpkg removes the outgoing package's files before postinst runs. Preserve
+# only the two bundles whose links are registered to this package.
+set -eu
+[ "$1" = upgrade ] && [ "$2" != "@version@" ] || exit 0
+state=/var/lib/@package@
+src=/usr/lib/@package@/vst3
+[ -s "$state/vst3-dir" ] || exit 0
+dir=$(cat "$state/vst3-dir")
+case "$dir" in /*) ;; *) exit 1 ;; esac
+case "$2" in *[!0-9.]*|'') echo 'Unsupported earlier version' >&2; exit 1 ;; esac
+mkdir -p "$state/retained"
+for name in @product@ @product@Multi; do
+    old="$name-$2.vst3"
+    [ -d "$src/$old" ] || old="$name.vst3"
+    [ -d "$src/$old" ] && [ ! -L "$src/$old" ] || continue
+    [ "$(readlink -- "$dir/$old")" = "$src/$old" ] || continue
+    saved="$state/retained/$old"
+    if [ ! -e "$saved" ]; then
+        temp=$(mktemp -d "$state/.save-XXXXXX")
+        cp -a -- "$src/$old" "$temp/bundle"
+        mv -T -- "$temp/bundle" "$saved"
+        rmdir "$temp"
+    else
+        diff -qr -- "$src/$old" "$saved" >/dev/null || {
+            echo "Different retained bundle already exists at $saved" >&2
+            exit 1
+        }
+    fi
+    ln -sfnT -- "$saved" "$dir/$old"
+done

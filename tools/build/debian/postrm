@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+case "$1" in
+    remove|purge)
+        state=/var/lib/@package@
+        if [ -f "$state/vst3-dir" ]; then
+            dir=$(cat "$state/vst3-dir")
+            for plugin in @product@-@version@.vst3 @product@Multi-@version@.vst3; do
+                if [ -n "$dir" ] && [ "$(readlink -- "$dir/$plugin")" = "/usr/lib/@package@/vst3/$plugin" ]; then
+                    rm -- "$dir/$plugin"
+                fi
+            done
+            rm "$state/vst3-dir"
+            rmdir "$state" 2>/dev/null || true
+        fi
+        ;;
+esac
+if [ "$1" = purge ] && [ -f /usr/share/debconf/confmodule ]; then
+    . /usr/share/debconf/confmodule
+    db_purge
+fi

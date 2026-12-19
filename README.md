@@ -186,3 +186,9 @@ For commits with a `VERSION` file, use `v` followed by the version in that file.
 | v1.1.0 | e5dc8e7bfef94a0f2e9fe311969d0f9283dc164f |
 
 Tag each revision once. Use a patch for fixes, a minor version for compatible additions and a major version for breaking changes. Each instrument chooses its own adoption date. The Pulso dependency workflow proposes updates through pull requests.
+
+## Versioned VST3 builds
+
+Set `PULSO_VERSIONED_VST3 := 1` before including `mk/plugin.mk` to build versioned bundle and module names. The processor uses [identity.hpp](include/pm/vst3/identity.hpp) with its DPF version and output layout. Each VST3 class combines the existing instrument brand, one byte for stereo or Multi and three bytes for the version. Keep each version component within 0–255 and release changed binaries under a new version. Existing projects still need the matching older bundle.
+
+The [factory checker](tools/check_vst3.py) loads trusted builds in separate processes and checks the actual VST3 class ID and browser name against the versioned filename. The [Debian hooks](tools/build/debian/) preserve registered older bundles during upgrades unless cleanup is requested. `make test` exercises retention and cleanup with test folders.

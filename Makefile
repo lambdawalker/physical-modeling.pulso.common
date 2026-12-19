@@ -6,7 +6,8 @@ COMMON_FLAGS = -std=c++20 -Wall -Wextra -Werror -O2 -fno-exceptions -fno-rtti -I
 HEADERS = $(wildcard include/pm/*/*.hpp include/pm/*/*/*.hpp)
 
 .PHONY: test compare audit graphics drag
-test: build/core build/adapter build/engines build/studio build/models
+test: build/core build/adapter build/engines build/studio build/models build/versioned
+	./build/versioned
 	./build/adapter
 	./build/core
 	./build/studio
@@ -19,7 +20,8 @@ build/models: tests/models.cpp $(HEADERS)
 build/core: tests/core.cpp $(HEADERS)
 build/engines: tests/engines.cpp $(HEADERS)
 build/adapter: examples/adapter.cpp $(HEADERS)
-build/core build/adapter build/engines build/studio build/models:
+build/versioned: tests/versioned.cpp $(HEADERS)
+build/core build/adapter build/engines build/studio build/models build/versioned:
 	mkdir -p build
 	$(CXX) $(CPPFLAGS) $(COMMON_FLAGS) $(CXXFLAGS) -UNDEBUG $< -o $@
 

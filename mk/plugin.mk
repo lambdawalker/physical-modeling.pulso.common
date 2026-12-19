@@ -20,6 +20,13 @@ ifeq ($(MULTI),1)
 NAME = $(PRODUCT)Multi
 DPF_BUILD_DIR = build-multi
 endif
+ifeq ($(PULSO_VERSIONED_VST3),1)
+PULSO_VERSION := $(strip $(file <../VERSION))
+ifeq ($(PULSO_VERSION),)
+$(error Expected a VST3 version in ../VERSION)
+endif
+NAME := $(NAME)-$(PULSO_VERSION)
+endif
 include DPF/Makefile.plugins.mk
 all: vst3
 BUILD_CXX_FLAGS += -std=c++20 -I$(PULSO_COMMON)/include
