@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Included from the instrument Source/Makefile after PRODUCT and PRODUCT_MACRO.
-.DEFAULT_GOAL := vst3
+.DEFAULT_GOAL := all
 PULSO_COMMON := vendor/pulso/common
 FILES_UI = Editor.cpp $(PULSO_COMMON)/src/file_drag.cpp
 ifeq ($(PORTABLE_UI),1)
@@ -20,8 +20,17 @@ ifeq ($(MULTI),1)
 NAME = $(PRODUCT)Multi
 DPF_BUILD_DIR = build-multi
 endif
+PULSO_VERSION := $(shell cat ../VERSION)
+ifeq ($(PULSO_CLAP_ONLY),1)
+NAME := $(NAME)-$(PULSO_VERSION)
+DPF_BUILD_DIR := $(DPF_BUILD_DIR)-clap
+endif
 include DPF/Makefile.plugins.mk
-all: vst3
+all: vst3 clap-versioned
+.PHONY: clap-versioned
+clap-versioned:
+	$(MAKE) clap PULSO_CLAP_ONLY=1
+BUILD_CXX_FLAGS += -DPULSO_CLAP_VERSION=\"$(PULSO_VERSION)\"
 BUILD_CXX_FLAGS += -std=c++20 -I$(PULSO_COMMON)/include
 ifeq ($(PORTABLE_UI),1)
 BUILD_CXX_FLAGS += -D$(PRODUCT_MACRO)_PORTABLE_UI -DNOMINMAX

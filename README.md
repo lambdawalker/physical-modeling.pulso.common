@@ -186,3 +186,10 @@ For commits with a `VERSION` file, use `v` followed by the version in that file.
 | v1.1.0 | e5dc8e7bfef94a0f2e9fe311969d0f9283dc164f |
 
 Tag each revision once. Use a patch for fixes, a minor version for compatible additions and a major version for breaking changes. Each instrument chooses its own adoption date. The Pulso dependency workflow proposes updates through pull requests.
+
+## Additional delivery formats
+
+The shared build also produces [CLAP plug-ins](docs/CLAP.md) and
+[browser instruments / WAM 2 modules](docs/Web.md). Both use each product's
+existing DPF parameter definitions and C++ synthesis engine. Web builds use a
+separate lightweight editor; desktop builds retain their existing editor.
