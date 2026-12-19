@@ -1,6 +1,6 @@
 # Pulso Common
 
-Reusable C++20 building blocks and offline tools for percussion plug-ins and standalone apps. In the Pulso workspace, `Common/` sits beside `Art/`, Foundry, Madera, Cuero, Dueto, Chispa and Semilla. Each project builds independently.
+Reusable C++20 building blocks and offline tools for percussion plug-ins and standalone apps. In the Pulso workspace, `Common/` sits beside `Art/`, Foundry, Madera, Cuero, Dueto, Chispa, Semilla and Surco. Each project builds independently.
 
 [Engine architecture](docs/Engines.md) · [Workspace review and adoption plan](docs/Review.md) · [Small adapter example](examples/adapter.cpp) · [License](LICENSE)
 
@@ -57,6 +57,38 @@ Use the amber center for the base value and the teal ring for variation. Each re
 [Performance](include/pm/dsp/performance.hpp) provides seeded per-part streams, append-only depth banks, MIDI overrides and bounded offsets. Draw once at contact or at the start of a motion. Carry that offset through the event so continuous modulation still works. The two object racks share [contact sampling](include/pm/dsp/rack_variation.inc). The hand drums, shakers and scrapers keep their own excitation and damping models.
 
 [PointPad](include/pm/ui/point_pad.hpp) shows a compact target beside the keys and an expanded XY view. The amber target is the nominal point. Each teal slider controls one radius as a percentage of the full axis range. Ellipse constrains both offsets to a disk scaled by those radii. Rectangle draws independent bounded offsets. Both collapse to a line when one radius is zero and to the exact target when both are zero. The DSP samples the intersection with the chart at contact, before the instrument maps the point to its physical surface.
+
+### Microphone, effects and camera
+
+Use `pm/dsp/studio.hpp` after synthesis. Construct one `studio::Rack<N>` per instrument outside the callback. Its delay storage is allocated once. The three optional gain trims compensate for differences in spectral balance between instrument families. They stay fixed during playback.
+
+- With per-slot microphones call `begin(sampleRate)` and `prepare(slot, model, cm, degrees)` for each input. Use the original placement gain only in Classic mode. With one global mic call `prepareAll(sampleRate)` to include placement gain.
+- Feed each channel through `process(slot, sample)` before panning. The microphone is a crossfade between neutral pickup, moving coil, condenser and ribbon responses. A low cut, tilt EQ and parallel compressor follow it.
+- Call `wet.add(monoSend, leftReturn, rightReturn)` once per frame, including silence. Mix these stereo returns into the room bus in Multi. Existing room controls remain independent. Call `clear()` on reset. All processing is causal.
+- Append the first `studio::microphone` parameters from `specs` to the original host list, or all `studio::count` parameters for a global mic. Keep parameter and meter IDs fixed. Set `fxCount` to this prefix length and append `extension(slotCount)`, using one slot for a stereo pair. Use `pm/dsp/studio_parameter.inc` inside the DPF initializer. Pass the same prefix to the studio getter and setter.
+- `pm/ui/studio.hpp` shares the panel and camera capture. Pass the platform's named middle button and modifiers before audition handlers. Translate pointer coordinates into logical units. Rebuild the scene and invalidate cached picks when the pose changes. Clear captures on focus loss.
+
+The studio test covers pickup separation, neutral and bypass behavior, echo timing, return decay, reset, camera gestures and numeric editing at the panel. Run `make test` to include it.
+
+#### Recording integration
+
+- Call `emit(slot, scene)` on the actual contact after execution variation. The vectors in `pm/dsp/radiation.hpp` are in centimetres relative to the source with +X right, +Y up, +Z toward the player. Use a representative point for distributed collisions. The two emission sites share the most recent contact on that resonator.
+- Set the rack BPM before preparing it. Use `limit(left, right, slot)` after applying master gain on dry stems. The default final argument reserves an independent stereo or room limiter. Disable the limiter with a 0 dB ceiling.
+- Allocate one rack outside the audio callback. At run time it uses fixed storage for two fractional delays per pickup, an echo up to three seconds and four precomputed sparse stereo room kernels. Changing rate or resetting invalidates history. Room, alignment, polarity, tempo, silence and A/B have regression coverage in `tests/studio.cpp`.
+- Editor snapshots store a mic pair plus shared controls. Per-section slots use `.pulso-recording-v1-SECTION-SLOT.txt` under the user's home directory and are read only on explicit editor actions.
+
+### Virtual studio
+
+**Mics** gives each selected source two microphone paths. On paired engines the controls apply to both channels. Keep A on Classic and B off to preserve the original pickup. For placement, select Omni, Cardioid, Supercardioid or Figure 8. The model controls the capsule color independently. Start with Cardioid at 24 cm and a 0° angle. Drag the polar plot horizontally for azimuth and vertically for elevation. Shift-drag changes the distance. These edits move the capsule in the 3D view. Orbiting the camera never changes the mix.
+
+- Azimuth 0° faces the player. Positive angles move right. Elevation +90° is above the source. Angle rotates the capsule off axis. Face away reverses the aim. The bright dot shows the placement and the amber lobe indicates negative polarity.
+- Select a pickup pattern on B to enable the second mic. Try a close dynamic and a more distant ribbon. Mute either channel to hear the other. Flip B changes polarity. With two physical patterns, Align delays each earlier path to the corresponding later arrival. The pair feeds the existing source pan and bus.
+- **Shape** controls attack and sustain, drive, a peaking EQ with adjustable frequency and Q, compression and a stereo-linked sample peak limiter. The limiter is off at 0 dB. A negative ceiling enables it. The input compressor is the same control as on Strip.
+- **Space** selects Booth, Wood, Stone or Hall. Raise Early for the first wall reflections and IR mix for the later synthetic stereo response. Reverb adds a separate diffuse tail. Set Echo above zero, then choose Free for milliseconds or a tempo division. T means triplet and D means dotted. The clock follows host tempo when available, then the internal tempo or 120 BPM. Bypass FX leaves the microphones and original instrument ambience active.
+- **Compare** switches between two editor memories for the current source and shared effects. Switch to B, edit, then click A to return. Copy overwrites the other memory. Level match uses a smoothed RMS estimate for each source before the room returns. It cannot match a muted mic or compensate for a deep polar null. Allow several hits to settle.
+- Save and load three user slots separately for All, Mics, Inserts or Space. Saved presets are shared across Pulso editors on the same account. Only the current settings live in host automation. A/B scratch memories last until the editor closes. No operation changes a tuning, note map or execution profile.
+
+The pickup is a reduced acoustic model. It splits each synthesized source into contact and body radiation bands, estimates their distances and orientations, and delays them independently. The drawing compresses long distances. Room responses are generated from sparse reflection patterns. They are synthetic and have no dependency on external samples.
 
 ### Audio callback boundaries
 
