@@ -5,6 +5,7 @@
 #include <cassert>
 #include <pm/ui/hand_surface.hpp>
 #include <pm/engines/strike/hand.hpp>
+#include <pm/engines/strike/gestures.hpp>
 
 namespace strike = pm::engines::strike;
 
@@ -89,4 +90,33 @@ static void hands() {
     assert(!decoded.decode("0,64,0,1,1,100",7,15));
     assert(std::abs(wallMode({shell,0,30},1)-wallMode({shell,127,30},1))<1e-12);
 }
-int main() { hands(); queue(); encoding(); impulses(); }
+static void gestures(){
+    namespace g=strike::gesture;
+    for(int i=0;i<=g::thumb;i++){
+        unsigned code=g::feedback(15,true,252,i,123);
+        assert(g::actionOf(int(float(code)))==i&&((code>>11)&255)==252);
+    }
+    using Bank=g::Bank<200,2>;
+    float a[Bank::total]{};
+    assert(Bank::selected(a,0,12)==12);
+    for(int cc=0;cc<128;cc++){
+        int v=Bank::fromCC(cc);
+        assert(v>=1&&v<=7);
+        a[Bank::id(0)]=float(v);
+        assert(Bank::selected(a,0,12)==g::flat+v-1);
+        assert(Bank::selected(a,2,12)==12);
+    }
+    assert(Bank::step(1,-1)==7&&Bank::step(7,1)==1);
+    for(int s=0;s<32;s++){
+        Bank::mark(a,1,s,g::slap,[&](int i,int v){a[i]=float(v);});
+        assert(Bank::decode(a,1,s,g::slap-g::flat)==g::slap);
+        assert(Bank::decode(a,0,s,4)==4&&Bank::decode(a,2,s,4)==4);
+    }
+    assert(a[Bank::mask(1,31)]==65535);
+    Bank::mark(a,1,31,4,[&](int i,int v){a[i]=float(v);});
+    assert(Bank::decode(a,1,31,4)==4&&Bank::decode(a,1,15,4)==g::slap);
+    struct Shape {double r,hold,tone,bright,noise;};
+    auto c=g::contact(Shape{.4,.72,1,1,.4},Shape{.98,.12,.1,2,.6},.6,true);
+    assert(c.r==.6&&c.hold==0&&c.tone==.1&&c.bright==2&&c.noise==.5);
+}
+int main() { gestures(); hands(); queue(); encoding(); impulses(); }

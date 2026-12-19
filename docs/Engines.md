@@ -47,3 +47,18 @@ pm::audio::EventQueue<Scrape, 64> controls;
 For either example, use one producer and one consumer. Check the return value of `push` for a full queue. Drain once per block with a bounded, allocation-free callback. Keep host MIDI on its sample timeline. The UI queue snapshots pending events and defers later arrivals to the next block.
 
 Run `make test` to exercise both event types, overflow, wraparound, deferred arrivals, point encoding and impulse conservation with overlapping contacts. See [tests/engines.cpp](../tests/engines.cpp).
+
+### Hand gestures
+
+Cuero and Dueto use [gesture::Bank](../include/pm/engines/strike/gestures.hpp)
+for their hand drums. A gesture defines the contact footprint, impulse and
+noise. The drum supplies the location, material, damping hand and release
+envelope. Press applies that envelope to existing motion without an impact.
+
+CC110 selects a gesture on the drum channel. Direct notes 16–22 play flat
+fingers, palm, heel, fingertips, slap, press and rub. Dueto adds thumb on
+23. Direct keys leave the selection unchanged, so recorded takes and
+edited steps can reproduce a gesture even after the dial moves. CC26 and
+the original notes keep their instrument-specific meanings. The campana
+continues to use stick strokes. Motion and scraping engines need none of
+these mappings.
