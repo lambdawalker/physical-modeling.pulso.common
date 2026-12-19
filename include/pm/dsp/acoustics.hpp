@@ -104,6 +104,7 @@ struct Ray {
 // The delay lines belong to the processor. No heap access on reconfiguration
 // or reset and no clearing a whole buffer when a voice is dropped.
 struct Pickup {
+    Pickup()=default;
     static constexpr unsigned span=8192;
     unsigned cursor=0,valid=0;
     double bass=0,mid=0,slow=0,fast=0,slew=0,mix=0,goal=0;
@@ -122,7 +123,7 @@ struct Pickup {
     }
     void place(const Placement& model,double sr,double distance,double degrees,double velocity=343){
         if(rate!=sr){
-            *this={};rate=sr;
+            *this=Pickup{};rate=sr;
             slow=1-std::exp(-6.28318530718*400/sr);
             fast=1-std::exp(-6.28318530718*3100/sr);
             slew=1-std::exp(-6.28318530718*26/sr);
@@ -170,7 +171,7 @@ struct Array {
     static constexpr unsigned stride=2*Pickup::span;
     std::vector<float> lines=std::vector<float>(stride*N);
     Pickup input[N]{};
-    void clear(){for(auto& p:input)p={};}
+    void clear(){for(auto& p:input)p=Pickup{};}
     double process(unsigned slot,double sample,const Pickup* pair=nullptr){
         return input[slot].process(lines.data()+stride*slot,sample,pair);
     }

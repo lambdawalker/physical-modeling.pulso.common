@@ -179,7 +179,7 @@ struct Rack : Settings {
     double rate=0,bpm=120,smooth=0,maximum=0,recovery=0,trim[N+1]{};
     void reset(unsigned i){
         channels[i]={};secondMic[i]={};inserts[i]={};mix[i]={};
-        field.input[i]={};other.input[i]={};
+        field.input[i]=acoustic::Pickup{};other.input[i]=acoustic::Pickup{};
     }
     void clear(){
         for(unsigned i=0;i<N;i++)reset(i);
