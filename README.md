@@ -174,7 +174,7 @@ See [Modeling and capture](docs/Modeling.md) for the model switches, player, mic
 
 Run [Tag Pulso Common](.github/workflows/tag-library.yml) from main. Supply a stable tag such as `v1.2.0` and the full commit ID. The workflow tests that exact revision, checks that it belongs to main, then creates an annotated Git tag. Repeating the request for the same commit is safe. A conflicting tag fails.
 
-The first two tags are reserved for the commits already used in released instruments.
+For commits with a `VERSION` file, use `v` followed by the version in that file. The first two tags are reserved for the commits already used in released instruments.
 
 | Tag | Commit |
 | --- | --- |
