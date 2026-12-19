@@ -1,6 +1,6 @@
 # Pulso Common
 
-Reusable C++20 building blocks and offline tools for percussion plug-ins and standalone apps. In the Pulso workspace, `Common/` sits beside `Art/`, Foundry, Madera, Cuero, Dueto, Chispa and Semilla. Each project builds independently.
+Reusable C++20 building blocks and offline tools for percussion plug-ins and standalone apps. In the Pulso workspace, `Common/` sits beside `Art/`, Foundry, Madera, Cuero, Dueto, Chispa, Semilla and Surco. Each project builds independently.
 
 [Engine architecture](docs/Engines.md) · [Workspace review and adoption plan](docs/Review.md) · [Small adapter example](examples/adapter.cpp) · [License](LICENSE)
 
@@ -57,6 +57,18 @@ Use the amber center for the base value and the teal ring for variation. Each re
 [Performance](include/pm/dsp/performance.hpp) provides seeded per-part streams, append-only depth banks, MIDI overrides and bounded offsets. Draw once at contact or at the start of a motion. Carry that offset through the event so continuous modulation still works. The two object racks share [contact sampling](include/pm/dsp/rack_variation.inc). The hand drums, shakers and scrapers keep their own excitation and damping models.
 
 [PointPad](include/pm/ui/point_pad.hpp) shows a compact target beside the keys and an expanded XY view. The amber target is the nominal point. Each teal slider controls one radius as a percentage of the full axis range. Ellipse constrains both offsets to a disk scaled by those radii. Rectangle draws independent bounded offsets. Both collapse to a line when one radius is zero and to the exact target when both are zero. The DSP samples the intersection with the chart at contact, before the instrument maps the point to its physical surface.
+
+### Microphone, effects and camera
+
+Use `pm/dsp/studio.hpp` after synthesis. Construct one `studio::Rack<N>` per instrument outside the callback. Its delay storage is allocated once. The three optional gain trims compensate for differences in spectral balance between instrument families. They stay fixed during playback.
+
+- With per-slot microphones call `begin(sampleRate)` and `prepare(slot, model, cm, degrees)` for each input. Preserve the instrument's placement gain. With one global mic call `prepareAll(sampleRate)` to include placement gain.
+- Feed each channel through `process(slot, sample)` before panning. The microphone is a crossfade between neutral pickup, moving coil, condenser and ribbon responses. A low cut, tilt EQ and parallel compressor follow it.
+- Call `wet.add(monoSend, leftReturn, rightReturn)` once per frame, including silence. Mix these stereo returns into the room bus in Multi. Existing room controls remain independent. Call `clear()` on reset. All processing is causal.
+- Append the first `studio::microphone` parameters from `specs` to the original host list, or all `studio::count` parameters for a global mic. Keep parameter and meter IDs fixed. Use `pm/dsp/studio_parameter.inc` inside the DPF initializer.
+- `pm/ui/studio.hpp` shares the panel and camera capture. Pass the platform's named middle button and modifiers before audition handlers. Translate pointer coordinates into logical units. Rebuild the scene and invalidate cached picks when the pose changes. Clear captures on focus loss.
+
+The studio test covers pickup separation, neutral and bypass behavior, echo timing, return decay, reset, camera gestures and numeric editing at the panel. Run `make test` to include it.
 
 ### Audio callback boundaries
 
