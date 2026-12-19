@@ -1,0 +1,73 @@
+name: Tag Pulso Common
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Stable version tag (vX.Y.Z)'
+        required: true
+        type: string
+      commit:
+        description: 'Full 40-character commit SHA on main'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tag-pulso-common
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag }}
+  TARGET: ${{ inputs.commit }}
+
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/main' && github.repository == 'lambdawalker/physical-modeling.pulso.common'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check version and test the selected source
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          [[ "$TARGET" =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$TARGET" "$GITHUB_SHA"
+          case "$TAG" in
+            v1.0.0) test "$TARGET" = 'a01391b1c4d97d00c44a41f5ddcd12028b552666' ;;
+            v1.1.0) test "$TARGET" = 'e5dc8e7bfef94a0f2e9fe311969d0f9283dc164f' ;;
+          esac
+          git checkout --detach "$TARGET"
+          if [[ -f VERSION ]]; then
+            test "$TAG" = "v$(cat VERSION)"
+          fi
+          make test
+
+  tag:
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - name: Create an annotated tag without moving existing tags
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git show-ref --verify --quiet "refs/tags/$TAG"; then
+            test "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$TARGET"
+            echo "$TAG already points to $TARGET"
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            tag -a "$TAG" "$TARGET" -m "Pulso Common $TAG"
+          git push origin "refs/tags/$TAG"

@@ -58,7 +58,8 @@ struct PulsoSoftwareCanvas final : ui::Painter, pm::ui::SoftwareSurface {
             std::copy_n(backdrop[y],width,screen[y+oy]+ox);
             std::fill_n(depth[y],width,1.f);std::fill_n(picks[y],width,-1);
         }
-        for(unsigned i=0;i<mesh.triangles.size();i+=3){
+        for(int overlay=0;overlay<2;overlay++)for(unsigned i=0;i<mesh.triangles.size();i+=3){
+            if(((mesh.triangles[i].color>>24)==48)!=overlay)continue;
             auto a=mesh.triangles[i],b=mesh.triangles[i+1],c=mesh.triangles[i+2];
             float det=(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
             if(fabsf(det)<.001f)continue;
@@ -73,10 +74,10 @@ struct PulsoSoftwareCanvas final : ui::Painter, pm::ui::SoftwareSurface {
                 if(u<0||v<0||u+v>1)continue;
                 float z=a.z+u*(b.z-a.z)+v*(c.z-a.z);
                 if(z>=depth[y][x])continue;
-                depth[y][x]=z;picks[y][x]=mesh.articulation(i);
+                if(!overlay){depth[y][x]=z;picks[y][x]=mesh.articulation(i);}
                 unsigned rgb=0;
                 for(int k=0;k<24;k+=8)rgb=(rgb<<8)|unsigned(((a.color>>k)&255)*(1-u-v)+((b.color>>k)&255)*u+((c.color>>k)&255)*v);
-                screen[y+oy][x+ox]=rgb;
+                screen[y+oy][x+ox]=overlay?blend(screen[y+oy][x+ox],rgb,48):rgb;
             }
         }
     }

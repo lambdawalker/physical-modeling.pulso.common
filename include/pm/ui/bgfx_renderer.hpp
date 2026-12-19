@@ -105,16 +105,25 @@ public:
         bgfx::TransientVertexBuffer buffer;
         bgfx::allocTransientVertexBuffer(&buffer,count,layout);
         auto dst=reinterpret_cast<Vertex*>(buffer.data);
-        for(auto v:mesh.triangles){
+        unsigned opaque=0;
+        for(int overlay=0;overlay<2;overlay++)for(auto v:mesh.triangles){
+            if(((v.color>>24)==48)!=overlay)continue;
+            opaque+=!overlay;
             v.x*=2.f/W; v.y*=2.f/H;
             *dst++=Vertex{v.x,v.y,v.z,v.color};
         }
         bgfx::setViewFrameBuffer(0,target);
         bgfx::setViewRect(0,0,0,width,height);
         bgfx::setViewClear(0,BGFX_CLEAR_COLOR|BGFX_CLEAR_DEPTH,0u,1.f);
-        bgfx::setVertexBuffer(0,&buffer);
+        bgfx::setViewMode(0,bgfx::ViewMode::Sequential);
+        bgfx::setVertexBuffer(0,&buffer,0,opaque);
         bgfx::setState(BGFX_STATE_WRITE_RGB|BGFX_STATE_WRITE_A|BGFX_STATE_WRITE_Z|BGFX_STATE_DEPTH_TEST_LESS);
         bgfx::submit(0,program);
+        if(opaque<count){
+            bgfx::setVertexBuffer(0,&buffer,opaque,count-opaque);
+            bgfx::setState(BGFX_STATE_WRITE_RGB|BGFX_STATE_WRITE_A|BGFX_STATE_DEPTH_TEST_LESS|BGFX_STATE_BLEND_ALPHA);
+            bgfx::submit(0,program);
+        }
         bgfx::blit(1,{.handle=staging},{.handle=bgfx::getTexture(target)});
         bgfx::frame();
         auto done=bgfx::read({.handle=staging},pixels);

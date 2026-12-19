@@ -22,6 +22,8 @@ inline constexpr Spec specs[]={
 static_assert(std::size(specs)==count);
 } // namespace pm::dsp::studio
 #include "recording.hpp"
+#include "capture.hpp"
+#include "field.hpp"
 namespace pm::dsp::studio {
 struct Settings : Recording {
     std::array<float,count> values{};
@@ -170,25 +172,48 @@ struct Rack : Settings {
     std::array<double,4> trims;
     Rack(double dynamic=1,double condenser=1,double ribbon=1)
         :trims{1,dynamic,condenser,ribbon}{}
+    pm::model::Options options;
+    pm::model::Player player;
+    pm::model::VoiceField emitters[N];
+    pm::model::ImportedIR measured;
+    pm::model::Spectrum spectrum;
+    Insert splitA[N]{},splitB[N]{};
+    double capsuleA[N]{},capsuleB[N]{};
+    bool physical(unsigned i)const{return options.enabled(pm::model::sources)||Recording::physical(i);}
+    pm::model::Gesture perform(unsigned i){
+        auto g=player.hit(options,i,rate);
+        auto& e=emitters[i];
+        e.response.latch(options,i,rate>0?rate:48000,g);
+        e.timing=g.late*.001*rate;
+        return g;
+    }
+    void returns(double x,double& l,double& r){
+        wet.add(x,l,r);measured.add(x,l,r);
+    }
+    void monitor(double x){++player.time;spectrum.push(x,rate,options);}
     Channel channels[N]{},secondMic[N]{};
     acoustic::Array<N> field,other;
     Insert inserts[N]{};
     struct Mix {double a=1,b=0,wantA=1,wantB=0;bool fresh=true;};
     Mix mix[N]{};
     Returns wet;
-    double rate=0,bpm=120,smooth=0,maximum=0,recovery=0,trim[N+1]{};
+    double rate=0,bpm=120,smooth=0,maximum=0,recovery=0,trim[2*N+1]{};
     void reset(unsigned i){
+        emitters[i].clear();splitA[i]={};splitB[i]={};capsuleA[i]=capsuleB[i]=0;
         channels[i]={};secondMic[i]={};inserts[i]={};mix[i]={};
         field.input[i]=acoustic::Pickup{};other.input[i]=acoustic::Pickup{};
     }
     void clear(){
         for(unsigned i=0;i<N;i++)reset(i);
-        wet.clear();std::fill_n(trim,N+1,1.);rate=0;
+        player={};measured.reset();spectrum.fill=0;std::fill_n(options.v+pm::model::fields,pm::model::bands+1,0.f);
+        wet.clear();std::fill_n(trim,2*N+1,1.);rate=0;
     }
     void begin(double sr){
         if(rate!=sr){clear();rate=sr;smooth=pole(30,sr);recovery=pole(2,sr);}
         maximum=!get(bypass)&&global[ceiling]<0?amplitude(global[ceiling]):0;
         wet.setup(sr,*this,bpm);
+        measured.begin(options,sr,get(bypass)>0);
+        for(unsigned j=0;j<N;++j)emitters[j].response.update(options,j,sr);
     }
     // A linked, zero-lookahead sample peak limiter at each output pair.
     void limit(double& l,double& r,unsigned pair=N){
@@ -207,9 +232,9 @@ struct Rack : Settings {
         auto& a=field.input[i];auto& b=other.input[i];
         a.place(place(j,false),rate,cm,degrees,speed);
         b.place(place(j,true),rate,s[cmB],s[angleB],speed);
-        a.align=b.align=s[alignTime]&&s[polarA]&&s[polarB];
+        a.align=b.align=s[alignTime]&&(s[polarA]||options.enabled(pm::model::sources))&&s[polarB];
         model=std::clamp(model,0,3);
-        channels[i].setup(rate,model,cm,degrees,*this,trims[model]*gain,s[polarA]);
+        channels[i].setup(rate,model,cm,degrees,*this,trims[model]*gain,s[polarA]||options.enabled(pm::model::sources));
         int secondModel=int(s[modelB]);
         secondMic[i].setup(rate,secondModel,s[cmB],s[angleB],*this,trims[secondModel],true);
         auto& m=mix[i];
@@ -217,19 +242,46 @@ struct Rack : Settings {
         m.wantB=s[muteB]||!s[polarB]?0:amplitude(s[levelB])*(s[invertB]?-1:1);
         if(m.fresh){m.a=m.wantA;m.b=m.wantB;m.fresh=false;}
         inserts[i].setup(rate,*this,get(bypass)>0);
+        if(options.split()){
+            splitA[i].setup(rate,*this,get(bypass)>0);splitB[i].setup(rate,*this,get(bypass)>0);
+        }
     }
     void prepareAll(double sr){
         begin(sr);
-        double gain=slot[0][polarA]?1:(.6+.4*std::cos(.017453292519943295*get(angle)))*std::sqrt(44./(20+get(distance)));
+        double gain=(slot[0][polarA]||options.enabled(pm::model::sources))?1:(.6+.4*std::cos(.017453292519943295*get(angle)))*std::sqrt(44./(20+get(distance)));
         for(unsigned i=0;i<N;i++)prepare(i,int(get(microphone)),get(distance),get(angle),gain,0);
     }
-    double process(unsigned i,double x){
+    double process(unsigned i,double x,pm::model::Emission parts={}){
         auto& m=mix[i];
         auto& a=field.input[i];auto& b=other.input[i];
-        double y=channels[i].process(field.process(i,x,&b))*follow(m.a,m.wantA,smooth);
-        if(b.goal||b.mix>0||m.b!=0)
-            y+=secondMic[i].process(other.process(i,x,&a))*follow(m.b,m.wantB,smooth);
-        return inserts[i].process(y,x);
+        auto& e=emitters[i];
+        const bool spatial=options.enabled(pm::model::sources);
+        const bool activeB=b.goal||(!spatial&&b.mix>0)||std::abs(m.b)>1.e-8;
+        if(options.kind!=pm::model::legacy){
+            parts.body+=x-parts.sum();
+            parts=e.prepare(parts);
+            x=parts.sum();
+        }
+        double first=x,second=x;
+        if(spatial){
+            e.a.setup(a);
+            if(activeB)e.b.setup(b);
+            else if(e.b.valid){e.b.reset();m.b=0;}
+            first=e.a.render(parts,a.align?&e.b:nullptr);
+            if(activeB)second=e.b.render(parts,b.align?&e.a:nullptr);
+            if(a.valid||b.valid)a.valid=b.valid=0;
+        }else{
+            if(e.a.valid){e.a.reset();e.b.reset();}
+            first=field.process(i,x,&b);
+            if(activeB)second=other.process(i,x,&a);
+        }
+        double one=channels[i].process(first)*follow(m.a,m.wantA,smooth);
+        double two=activeB?secondMic[i].process(second)*follow(m.b,m.wantB,smooth):0;
+        if(options.split()){
+            capsuleA[i]=splitA[i].process(one,one);
+            capsuleB[i]=splitB[i].process(two,two);
+        }
+        return inserts[i].process(one+two,x);
     }
 };
 } // namespace pm::dsp::studio

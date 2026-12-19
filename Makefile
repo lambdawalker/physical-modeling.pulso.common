@@ -6,18 +6,20 @@ COMMON_FLAGS = -std=c++20 -Wall -Wextra -Werror -O2 -fno-exceptions -fno-rtti -I
 HEADERS = $(wildcard include/pm/*/*.hpp include/pm/*/*/*.hpp)
 
 .PHONY: test compare audit graphics drag
-test: build/core build/adapter build/engines build/studio
+test: build/core build/adapter build/engines build/studio build/models
 	./build/adapter
 	./build/core
 	./build/studio
 	./build/engines
+	./build/models
 	$(PYTHON) -B -m unittest discover -s tests -p 'test_*.py'
 
-build/studio: tests/studio.cpp $(HEADERS)
+build/studio: tests/studio.cpp $(HEADERS) include/pm/ui/model_panel.inc
+build/models: tests/models.cpp $(HEADERS)
 build/core: tests/core.cpp $(HEADERS)
 build/engines: tests/engines.cpp $(HEADERS)
 build/adapter: examples/adapter.cpp $(HEADERS)
-build/core build/adapter build/engines build/studio:
+build/core build/adapter build/engines build/studio build/models:
 	mkdir -p build
 	$(CXX) $(CPPFLAGS) $(COMMON_FLAGS) $(CXXFLAGS) -UNDEBUG $< -o $@
 

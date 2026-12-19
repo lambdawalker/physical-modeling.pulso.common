@@ -13,6 +13,14 @@ struct Vertex {
     std::uint32_t color;
 };
 
+inline std::uint32_t blendPattern(std::uint32_t bg,std::uint32_t fg){
+    if(!(bg>>24))return (fg&0xffffffu)|(48u<<24);
+    unsigned out=0xff000000;
+    for(unsigned k=0;k<24;k+=8)
+        out|=((((bg>>k)&255)*207+((fg>>k)&255)*48)/255)<<k;
+    return out;
+}
+
 struct Hit {
     std::size_t first; // Index of the first vertex, as used by Mesh::articulation.
     float depth;
@@ -25,6 +33,7 @@ struct Hit {
 template<class V>
 bool hitTriangle(const V& a, const V& b, const V& c, float x, float y,
                  std::size_t first, Hit& closest) noexcept {
+    if constexpr(requires { a.color; })if((a.color>>24)==48)return false;
     const float det = (b.x-a.x)*(c.y-a.y) - (b.y-a.y)*(c.x-a.x);
     if (std::abs(det) < .001f) return false;
     const float dx = x-a.x, dy = y-a.y;

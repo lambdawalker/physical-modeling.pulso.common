@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 #include "controls.hpp"
+#include "../dsp/radial_modes.hpp"
 #include "recording_presets.hpp"
 
 namespace pm::ui {
@@ -52,8 +53,10 @@ struct StudioPanel {
     Turn turn;
     int drag=-1;
     float low=0,high=0;
-    StudioPanel(int first,Rect stage,bool compact,float lo,float hi)
-        :base(first),view(stage),box{657,72,450,compact?440:503},minZoom(lo),maxZoom(hi){}
+    StudioPanel(int first,Rect stage,bool compact,float lo,float hi,pm::model::Family family=pm::model::legacy,int firstModel=-1)
+        :base(first),view(stage),box{657,72,450,compact?440:503},minZoom(lo),maxZoom(hi){
+        options.setup(family,firstModel);
+    }
     MicStrip pair()const{
         return {-1,base+fx::microphone,base+fx::distance,base+fx::angle,
                 values.get(fx::microphone),values.get(fx::distance),values.get(fx::angle),0,4,120,85};
@@ -94,6 +97,10 @@ struct StudioPanel {
         for(int j=0;j<2;++j){
             auto p=values.place(index,j!=0);
             auto& proxy=rig.pickup[j];proxy.active=p.type()!=0;
+            if constexpr(requires { proxy.pattern; }){
+                proxy.pattern=options.enabled(pm::model::polar)?(j?p.type():std::max(1,p.type())):0;
+                proxy.active|=proxy.pattern!=0;
+            }
             if(!proxy.active)continue;
             acoustic::Capsule c(p,j?s[fx::angleB]:primaryAngle);
             double radius=c.surface(half)*units+clearance*(.30+.25*std::log((j?s[fx::cmB]:cm)/3.));
@@ -201,9 +208,11 @@ struct StudioPanel {
         std::snprintf(t,sizeof t,"%s   El  %+.0f deg",secondary?"MIC B":"MIC A",p.v[acoustic::elevation]);
         g.center({area.x,area.y+110,area.w,18},t,sand,tiny);
     }
+#include "model_panel.inc"
     void paint(theme::Brush& g,const MicStrip& m)const{
         using namespace theme;
-        g.button(button(),"Mic + FX",open);
+        g.button(button(),"Mic + FX",open&&!expanded);
+        if(options.base>=0)g.button(modelButton(),"Model + I/O",open&&expanded);
         if(!open)return;
         g.fill(box,backgroundColor);g.frame(box,surface,12);
         char txt[60];
@@ -213,6 +222,7 @@ struct StudioPanel {
         bool off=values.get(fx::bypass)>0;
         g.button(matchButton,"Level match",values.global[fx::match]);
         g.button(bypassButton,off?"FX bypassed":"Bypass FX",off);g.button(close,"Close");
+        if(expanded){drawModel(g);return;}
         for(int i=0;i<5;i++)g.button(tab(i),tabs[i],page==i);
         auto s=values.slot[std::max(0,m.slot)];
         bool b=page==mics&&secondary;
@@ -270,14 +280,14 @@ struct StudioPanel {
             d.paint(g,input,k.id,k.v,k.lo,k.hi,k.scale,-1,synced?muted:color);
         }
     }
-    void blur(){input.cancel();drag=-1;nav.mode=Navigation::idle;captured=tracking=false;}
+    void blur(){input.cancel();drag=-1;nav.mode=Navigation::idle;holdRest=captured=tracking=false;}
     template<class Write>
     bool mouse(const MicStrip& m,bool visible,bool threeD,int x,int y,bool press,
                bool middle,bool shift,bool ctrl,Write write){
         if(!press){
             if(middle){bool used=nav.mode!=Navigation::idle;nav.mode=Navigation::idle;return used;}
             if(!captured)return false;
-            captured=tracking=false;drag=-1;return true;
+            holdRest=captured=tracking=false;drag=-1;return true;
         }
         if(middle){
             if(!threeD||!view.contains(x,y))return false;
@@ -285,9 +295,10 @@ struct StudioPanel {
         }
         if(!visible){blur();open=false;return false;}
         input.cancel();drag=-1;
-        if(button().contains(x,y)){open=!open;captured=true;return true;}
+        if(button().contains(x,y)){open=!open||expanded;expanded=false;captured=true;return true;}
+        if(options.base>=0&&modelButton().contains(x,y)){open=!open||!expanded;expanded=true;captured=true;return true;}
         if(!open)return false;
-        if(page==mics&&pad().contains(x,y)&&read(local(m,secondary?fx::polarB:fx::polarA))>0){
+        if(!expanded&&page==mics&&pad().contains(x,y)&&read(local(m,secondary?fx::polarB:fx::polarA))>0){
             captured=true;
             if(shift){
                 auto k=knob(0,m);drag=k.id;turn={y,k.v};low=k.lo;high=k.hi;
@@ -306,6 +317,7 @@ struct StudioPanel {
         if(close.contains(x,y))open=false;
         else if(bypassButton.contains(x,y))write(base+fx::bypass,1-values.get(fx::bypass));
         else if(matchButton.contains(x,y))write(global(fx::match),1-values.global[fx::match]);
+        else if(expanded)modelClick(m,x,y,write);
         else {
             for(int i=0;i<5;i++)if(tab(i).contains(x,y)){page=Page(i);return true;}
             auto hit=[&](int n,int i,int top,int h=28){return cell(n,i,top,h).contains(x,y);};
@@ -360,6 +372,7 @@ struct StudioPanel {
     bool move(Pose& pose,int x,int y,Write write){
         if(nav.move(pose,x,y,view,minZoom,maxZoom))return true;
         if(!captured)return false;
+        if(holdRest)dragRest(x,y,write);
         if(tracking){
             write(orbitId,std::remainder(startAz+1.5f*(x-originX),360.f));
             write(orbitId+1,std::clamp(startEl+originY-y,-90.f,90.f));
