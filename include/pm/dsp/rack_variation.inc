@@ -7,7 +7,8 @@ using Depths=pm::dsp::DepthBank<total+maxSlots,maxSlots,
     100+handArea,100+edgeDepth,100+slideSpeed,100+pairSensitivity,
     200+frictionId,200+flexId,200+glanceId,200+releaseId,200+doubleId>;
 constexpr int shapeId(int part){return Depths::end+part;}
-constexpr int parameterCount=Depths::end+maxSlots;
+using Executions=pm::play::Library<executionKind,Depths::end+maxSlots>;
+constexpr int parameterCount=Executions::end;
 
 constexpr int rackSource(int b,int field){
     if(field>=TargetX)return -1;
@@ -32,7 +33,7 @@ constexpr const char* depthName(int f){
 // to see the live patch for subsequent damping, pedal and CC changes.
 template<class VoiceType,class Point,class Hit>
 void varyContact(VoiceType& voice,const float* a,int b,int art,Point& point,double& velocity,
-                 pm::dsp::Performance& random,Hit strike){
+                 pm::dsp::Performance& random,Hit strike,const pm::play::Profile* profile=nullptr){
     if(art==4){strike();return;}
     float control[stride],motion[gestureFields],extraPart[perBell];
     auto p=voice.p,g=voice.gesture,e=voice.ext;
@@ -43,12 +44,17 @@ void varyContact(VoiceType& voice,const float* a,int b,int art,Point& point,doub
         double depth=a[Depths::id(f,b)];
         if(f==Velocity)velocity=random.apply(velocity,1./127.,1.,depth);
         else if(f==TargetX){
-            if(point.face)random.point(point.x,point.y,depth,a[Depths::id(TargetY,b)],int(a[shapeId(b)]));
+            if(point.face&&!profile)random.point(point.x,point.y,depth,a[Depths::id(TargetY,b)],int(a[shapeId(b)]));
         }else if(f!=TargetY){
             auto& v=f>=200?extraPart[f-200]:f>=100?motion[f-100]:control[f];
             const auto& k=f>=200?parts[f-200]:f>=100?gestureControls[f-100]:controls[f];
             v=float(random.apply(v,k.low,k.high,depth));
         }
+    }
+    if(profile){
+        control[8]=float((*profile)[pm::play::Pressure]);control[14]=0;
+        motion[gestureMode]=HandBloom;motion[openingMs]=float(std::max(1,(*profile)[pm::play::Release]));
+        motion[openingVar]=0;motion[endGrip]=0;
     }
     voice.p=control;voice.gesture=motion;voice.ext=extraPart;
     strike();

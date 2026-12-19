@@ -24,7 +24,7 @@ struct PointPad {
     }
     static constexpr Rect number(int i){return {85+61*i,758,61,20};}
     static constexpr Rect shape(int i,bool big){
-        return big?Rect{918+42*i,85,40,30}:Rect{86+30*i,673,29,22};
+        return big?Rect{937+52*i,85,48,30}:Rect{86+46*i,673,44,22};
     }
     static constexpr Rect box(int i){return {674+i*211,125,205,66};}
     static constexpr Rect slider(int i){return {box(i).x+9,158,127,27};}
@@ -43,7 +43,7 @@ struct PointPad {
             g.line(std::clamp(x0,clip.x,right),std::clamp(y0,clip.y,bottom),
                    std::clamp(x1,clip.x,right),std::clamp(y1,clip.y,bottom),color,icon?1.5:2);
         };
-        if(mode==2||rx<1||ry<1){
+        if(rx<1||ry<1){
             if(rx>=1)line(-1,0,1,0);
             if(ry>=1)line(0,-1,0,1);
             return;
@@ -74,7 +74,7 @@ struct PointPad {
             g.line(188,689,198,679,inkColor);
             g.line(191,679,198,679,inkColor);g.line(198,679,198,686,inkColor);
         }
-        for(int i=0;i<3;i++){
+        for(int i=0;i<2;i++){
             auto r=shape(i,big);
             g.fill(r,d.shape==i?teal:raised,5);
             outline(g,i,r.cx(),r.cy(),big?9:7,big?7:5,r,d.shape==i?ink:sand,true);
@@ -115,7 +115,7 @@ struct PointPad {
         int x=plot.x+int(std::lround(d.x.normal()*w)),y=plot.y+h-int(std::lround(d.y.normal()*h));
         double rx=w*d.x.amount*.01,ry=h*d.y.amount*.01;
         if(rx>0||ry>0){
-            if(rx>0&&ry>0&&d.shape!=2){
+            if(rx>0&&ry>0){
                 for(int row=plot.y;row<=plot.y+h;++row){
                     double v=(row-y)/ry;
                     if(std::abs(v)>1)continue;
@@ -155,7 +155,7 @@ struct PointPad {
         if(!large&&!compact.contains(x,y))return false;
         part=d.part;input.cancel();
         if(expand.contains(x,y)||close.contains(x,y)){open=!open;return true;}
-        for(int i=0;i<3;++i)if(shape(i,large).contains(x,y)){
+        for(int i=0;i<2;++i)if(shape(i,large).contains(x,y)){
             write(d.shapeId,i);return true;
         }
         for(int i=0;i<2;i++){

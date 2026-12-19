@@ -167,9 +167,9 @@ void piano() {
             assert(!base.contains(x+dx,y+dy)||!depth.contains(x+dx,y+dy));
     }
     RackPiano conga(30,84,3,12,0),bongo(30,36,2,12,0),bell(54,65,4,5,0);
-    assert(!conga.limit&&!bongo.limit&&!bell.limit);
-    assert(bongo.action(42)<0&&bongo.action(41)==35&&bell.action(0)==65);
-    for(int i=0;i<54;++i){
+    assert(conga.limit&&bongo.limit&&bell.limit);
+    assert(bongo.action(72)<0&&bongo.action(71)==35&&bell.action(54)==65);
+    for(int i=0;i<53;++i){
         auto r=conga.keys[i].rect;
         for(auto p:{&bongo,&bell}){
             auto k=p->keys[i].rect;
@@ -182,6 +182,10 @@ void piano() {
         pair.shift=pair.keyboard().reveal(n,n);
         auto r=pair.keyboard().keys[n].rect;
         int x=r.cx(),y=r.y+r.h-7;
+        auto cap=pair.keyboard().configure(n);
+        assert(pair.keyboard().configAt(cap.cx(),cap.cy())==n);
+        assert(pair.keyboard().indexAt(cap.cx(),cap.cy())==-1);
+        assert(pair.keyboard().black(n)?r.w==20:r.w>=25&&r.w<=26);
         assert(pair.beginPiano(x,y)&&pair.endPiano(x,y)==n);
     }
     assert(pair.shift==pair.keyboard().limit);

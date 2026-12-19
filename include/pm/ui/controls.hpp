@@ -4,6 +4,11 @@
 #include <cstdio>
 
 namespace pm::ui {
+inline unsigned partColor(int i){
+    constexpr unsigned palette[]={0x56dfc4,0xffb269,0x88baff,0xf68aa4,0xb69afa,0xd0de75,
+        0x64d1fa,0xea97de,0xf9d45f,0x7fd28c,0xff9170,0x93a3ec,0xccaf93};
+    return i<0?0x839198:palette[i%13];
+}
 namespace theme {
 inline constexpr unsigned backgroundColor=0x111619, surface=0x1c2225, well=0x0c0e11,
     raised=0x293135, edge=0x374046, ink=0x132023, paper=0xededf1, sand=0xe0cdb6,
@@ -321,9 +326,11 @@ struct Slots {
               const char* part="")const{
         using namespace theme;
         auto r=cell(i);bool chosen=selected==i;
-        g.frame(r,chosen?teal:i<used?raised:surface,7,chosen?teal:edge);
+        unsigned tint=partColor(i);
+        g.frame(r,chosen?tint:i<used?raised:surface,7,chosen?paper:edge);
+        if(!chosen&&i<used)g.fill({r.x+2,r.y+6,3,r.h-12},tint,1);
         char s[40];std::snprintf(s,sizeof s,i<used?"%02d  %s":"+ %d",i+1,part);
-        g.text(r.x+8,r.y+18,s,chosen?ink:i<used?paper:muted,mono);
+        g.text(r.x+8,r.y+18,s,chosen?ink:i<used?tint:muted,mono);
         if(i>=used)return;
         g.text(r.x+8,r.y+36,tag,chosen?ink:sand,smallBold);
         Rect rail{r.x+r.w-40,r.y+11,32,6};

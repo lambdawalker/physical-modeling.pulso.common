@@ -25,9 +25,6 @@ struct Performance {
     template<class T>void point(T& x,T& y,double dx,double dy,int shape,
                                 double x0=0,double x1=127,double y0=0,double y1=127){
         double u=x,v=y;
-        if(shape==2&&dx>0&&dy>0){
-            if(draw()<0)dy=0;else dx=0;
-        }
         for(int attempt=0;attempt<16;attempt++){
             u=apply(x,x0,x1,dx);v=apply(y,y0,y1,dy);
             if(shape!=0||dx<=0||dy<=0)break;
