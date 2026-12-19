@@ -113,10 +113,10 @@ struct Piano {
             for(int i:{-5,0,5})g.fill({r.cx()+i-1,r.cy()-3,2,6},teal,1);
         }
     }
-    static void heading(theme::Brush& g,const char* part,const char* stroke){
+    static void heading(theme::Brush& g,const char* part,const char* stroke,const char* headingText="ARTICULATION"){
         using namespace theme;
         g.frame(articulation,surface,10);
-        g.text(32,663,"ARTICULATION",sand,smallBold);
+        g.text(32,663,headingText,sand,smallBold);
         g.right(260,663,part,teal);
         g.button(step(0),"<");g.button(step(1),">");
         g.center(fire,stroke,paper,title);
