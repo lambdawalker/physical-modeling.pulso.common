@@ -1,3 +1,8 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# ///
 import os, struct, sys, shutil, subprocess, plistlib, zipfile, tarfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))

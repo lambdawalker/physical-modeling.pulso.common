@@ -30,6 +30,11 @@ jobs:
     env:
       DEPS: /tmp/pulso-deps
     steps:
+      - name: Set up uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: '0.13.6'
+          enable-cache: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         id: checkout
         continue-on-error: true
@@ -72,11 +77,8 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3-venv g++-14 pkg-config libcairo2-dev libx11-xcb-dev libxext-dev \
+          sudo apt-get install -y g++-14 pkg-config libcairo2-dev libx11-xcb-dev libxext-dev \
             libxrandr-dev libgl1-mesa-dev libegl1-mesa-dev libasound2-dev fonts-dejavu-core nsis g++-mingw-w64-x86-64-posix
-          python3 -m venv "$RUNNER_TEMP/build-tools"
-          "$RUNNER_TEMP/build-tools/bin/pip" install uv==0.13.6
-          echo "$RUNNER_TEMP/build-tools/bin" >> "$GITHUB_PATH"
       - name: Test pinned libraries
         env:
           CXX: g++-14
@@ -94,7 +96,7 @@ jobs:
         run: |
           packaging/linux-windows.sh
           sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y ./dist/*.deb
-          python3 scripts/check-vst3.py /usr/lib/vst3
+          uv run scripts/check-vst3.py /usr/lib/vst3
           SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=dummy "$SLUG" --test
           for plugin in "$PRODUCT" "${PRODUCT}Multi"; do
             so="/usr/lib/vst3/$plugin.vst3/Contents/x86_64-linux/$plugin.so"
@@ -106,7 +108,7 @@ jobs:
           echo "$DEBIAN_PACKAGE $DEBIAN_PACKAGE/vst3-dir string $folder" | sudo debconf-set-selections
           sudo dpkg-reconfigure -f noninteractive "$DEBIAN_PACKAGE"
           test ! -L "/usr/lib/vst3/$PRODUCT.vst3"
-          python3 scripts/check-vst3.py "$folder"
+          uv run scripts/check-vst3.py "$folder"
           sudo touch "$folder/other.vst3"
           sudo env DEBIAN_FRONTEND=noninteractive apt-get purge -y "$DEBIAN_PACKAGE"
           test ! -L "$folder/$PRODUCT.vst3" && test ! -L "$folder/${PRODUCT}Multi.vst3"
@@ -139,6 +141,11 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
+      - name: Set up uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: '0.13.6'
+          enable-cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: native-inputs
@@ -157,7 +164,7 @@ jobs:
           New-Item -Type File -Path "$folder\other.vst3"
           $p = Start-Process -FilePath $setup.FullName -ArgumentList "/S /VST3DIR=`"$folder`"" -PassThru -Wait
           if ($p.ExitCode -ne 0) { throw 'Installation failed' }
-          python "$env:RUNNER_TEMP\transfer\check_vst3.py" --load "$folder\${env:PRODUCT}.vst3" "$folder\${env:PRODUCT}Multi.vst3"
+          uv run "$env:RUNNER_TEMP\transfer\check_vst3.py" --load "$folder\${env:PRODUCT}.vst3" "$folder\${env:PRODUCT}Multi.vst3"
           if ($LASTEXITCODE -ne 0) { throw 'VST3 failed to load' }
           $env:SDL_AUDIODRIVER = 'dummy'
           $env:SDL_VIDEODRIVER = 'dummy'
@@ -171,6 +178,11 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
+      - name: Set up uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: '0.13.6'
+          enable-cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: native-inputs
@@ -189,7 +201,7 @@ jobs:
           hdiutil attach -quiet -nobrowse -mountpoint "$mount" dist/*.dmg
           "$mount/Install $PRODUCT.app/Contents/MacOS/Setup" --vst3-dir "$folder"
           hdiutil detach "$mount"
-          python3 scripts/check-vst3.py "$folder"
+          uv run scripts/check-vst3.py "$folder"
           SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=dummy "$HOME/Applications/$PRODUCT.app/Contents/MacOS/$PRODUCT" --test
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

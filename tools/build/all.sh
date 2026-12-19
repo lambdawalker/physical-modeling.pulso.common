@@ -14,4 +14,4 @@ done
 ../scripts/windows-vst3.sh
 ../scripts/test.sh
 cd standalone
-python3 ../vendor/pulso/common/tools/build/package.py "$product" "$identifier" "${@:3}"
+uv run ../vendor/pulso/common/tools/build/package.py "$product" "$identifier" "${@:3}"

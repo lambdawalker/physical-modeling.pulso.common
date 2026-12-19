@@ -6,14 +6,14 @@ d="${DEPS:-/tmp/stand}"
 mkdir -p "$d"
 cd "$d"
 uv venv --python 3.12
-uv pip install ziglang==0.14.1 pillow==13.0.0 fonttools==4.69.1
+uv pip install --python .venv/bin/python ziglang==0.14.1
 ln -s "$PWD"/.venv/lib/python*/site-packages/ziglang/zig zig
 for delay in 0 5 15 30; do
     sleep "$delay"
     if git clone --depth 1 --branch release-2.32.10 https://github.com/libsdl-org/SDL.git; then break; fi
 done
 test -f SDL/include/SDL.h
-python3 "$base/deps.py"
+uv run "$base/deps.py"
 cp mac/SDL2 mac/libSDL2.dylib
 apt download libasound2-dev
 dpkg-deb -x libasound2-dev_*.deb .

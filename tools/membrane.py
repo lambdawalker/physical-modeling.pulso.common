@@ -1,3 +1,8 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.12,<3.13"
+# dependencies = ["numpy>=1.26,<3", "scipy>=1.11,<2"]
+# ///
 """Regenerate the fixed radial mode table with scipy, from Common/."""
 from scipy.special import jn_zeros,jv
 import numpy as np

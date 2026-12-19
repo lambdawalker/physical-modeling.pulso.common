@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.12,<3.13"
+# dependencies = ["fonttools==4.69.1", "pillow==13.0.0"]
+# ///
 """Generate portable editor includes into an explicit output directory."""
 from __future__ import annotations
 
