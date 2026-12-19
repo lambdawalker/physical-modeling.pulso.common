@@ -9,6 +9,8 @@ The initial review covers the sibling project trees under `~/music` on 2026-12-1
 | Cuero 1.0.0 | Conga family | 7 | Cur1 / CurM | 16 | 8 |
 | Dueto 1.0.0 | Bongos and campana | 3 | Duo1 / DuoM | 8 | 4 |
 
+**Historical layout.** These counts describe the original grouped outputs. The [current bus map](Modeling.md#outputs) includes the B microphones. The original audit assumes one dry pair per slot plus Room. Check an apparent count mismatch against the current adapter and an actual host before changing ports.
+
 ## Findings
 
 A content scan found **10 identical whole files** plus **five identical named declarations** across all four projects within the audited paths. Whole files include MIDI ordering, native file drag, shaders, storage includes, the graphics make fragment, the standalone dependency and setup scripts, Mac page verification, and both build driver scripts. The common declarations are `Canvas`, `Rect`, `Track`, `Painter` and the offscreen `Renderer`. These are exact matches. Identical behavior behind different names takes separate review.

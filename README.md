@@ -1,8 +1,10 @@
 # Pulso Common
 
+[Open the Common guide](https://lambdawalker.github.io/physical-modeling.pulso.common/) · [All Pulso instruments](https://lambdawalker.github.io/physical-modeling.pulso/)
+
 Reusable C++20 building blocks and offline tools for percussion plug-ins and standalone apps. In the Pulso workspace, `Common/` sits beside `Art/`, Foundry, Madera, Cuero, Dueto, Chispa, Semilla and Surco. Each project builds independently.
 
-[Engine architecture](docs/Engines.md) · [Workspace review and adoption plan](docs/Review.md) · [Small adapter example](examples/adapter.cpp) · [License](LICENSE)
+[Model + I/O controls and routing](docs/Modeling.md) · [Engine architecture](docs/Engines.md) · [Workspace review and adoption plan](docs/Review.md) · [Small adapter example](examples/adapter.cpp) · [License](LICENSE)
 
 ## Try it locally
 
@@ -63,8 +65,8 @@ Use the amber center for the base value and the teal ring for variation. Each re
 Use `pm/dsp/studio.hpp` after synthesis. Construct one `studio::Rack<N>` per instrument outside the callback. Its delay storage is allocated once. The three optional gain trims compensate for differences in spectral balance between instrument families. They stay fixed during playback.
 
 - With per-slot microphones call `begin(sampleRate)` and `prepare(slot, model, cm, degrees)` for each input. Use the original placement gain only in Classic mode. With one global mic call `prepareAll(sampleRate)` to include placement gain.
-- Feed each channel through `process(slot, sample)` before panning. The microphone is a crossfade between neutral pickup, moving coil, condenser and ribbon responses. A low cut, tilt EQ and parallel compressor follow it.
-- Call `wet.add(monoSend, leftReturn, rightReturn)` once per frame, including silence. Mix these stereo returns into the room bus in Multi. Existing room controls remain independent. Call `clear()` on reset. All processing is causal.
+- Feed each channel through `process(slot, sample, emission)` before panning. See the [model integration sequence](docs/Engines.md#connect-an-instrument-to-model--io) for native components and split returns. The microphone is a crossfade between neutral pickup, moving coil, condenser and ribbon responses. A low cut, tilt EQ and parallel compressor follow it.
+- Call `rack.returns(monoSend, leftReturn, rightReturn)` once per frame, including silence. Mix these stereo returns into the room bus in Multi. Existing room controls remain independent. Call `clear()` on reset. All processing is causal.
 - Append the first `studio::microphone` parameters from `specs` to the original host list, or all `studio::count` parameters for a global mic. Keep parameter and meter IDs fixed. Set `fxCount` to this prefix length and append `extension(slotCount)`, using one slot for a stereo pair. Use `pm/dsp/studio_parameter.inc` inside the DPF initializer. Pass the same prefix to the studio getter and setter.
 - `pm/ui/studio.hpp` shares the panel and camera capture. Pass the platform's named middle button and modifiers before audition handlers. Translate pointer coordinates into logical units. Rebuild the scene and invalidate cached picks when the pose changes. Clear captures on focus loss.
 
@@ -79,16 +81,16 @@ The studio test covers pickup separation, neutral and bypass behavior, echo timi
 
 ### Virtual studio
 
-**Mics** gives each selected source two microphone paths. On paired engines the controls apply to both channels. Keep A on Classic and B off to preserve the original pickup. For placement, select Omni, Cardioid, Supercardioid or Figure 8. The model controls the capsule color independently. Start with Cardioid at 24 cm and a 0° angle. Drag the polar plot horizontally for azimuth and vertically for elevation. Shift-drag changes the distance. These edits move the capsule in the 3D view. Orbiting the camera never changes the mix.
+**Mics** gives each selected source two microphone paths. On paired engines the controls apply to both channels. A starts on Classic and B starts off. With Radiation enabled, Classic A uses an omnidirectional reference. For placement, select Omni, Cardioid, Supercardioid or Figure 8. The model controls the capsule color independently. Start with Cardioid at 24 cm and a 0° angle. Drag the polar plot horizontally for azimuth and vertically for elevation. Shift-drag changes the distance. These edits move the capsule in the 3D view. Orbiting the camera never changes the mix.
 
-- Azimuth 0° faces the player. Positive angles move right. Elevation +90° is above the source. Angle rotates the capsule off axis. Face away reverses the aim. The bright dot shows the placement and the amber lobe indicates negative polarity.
+- Azimuth 0° faces the player. Positive angles move right. Elevation +90° is above the source. Angle rotates the capsule off axis. Face away reverses the aim. On the 2D plot the bright dot shows placement and amber indicates negative polarity. In the 3D overlay amber identifies A, teal identifies B and lavender indicates reversed polarity.
 - Select a pickup pattern on B to enable the second mic. Try a close dynamic and a more distant ribbon. Mute either channel to hear the other. Flip B changes polarity. With two physical patterns, Align delays each earlier path to the corresponding later arrival. The pair feeds the existing source pan and bus.
 - **Shape** controls attack and sustain, drive, a peaking EQ with adjustable frequency and Q, compression and a stereo-linked sample peak limiter. The limiter is off at 0 dB. A negative ceiling enables it. The input compressor is the same control as on Strip.
 - **Space** selects Booth, Wood, Stone or Hall. Raise Early for the first wall reflections and IR mix for the later synthetic stereo response. Reverb adds a separate diffuse tail. Set Echo above zero, then choose Free for milliseconds or a tempo division. T means triplet and D means dotted. The clock follows host tempo when available, then the internal tempo or 120 BPM. Bypass FX leaves the microphones and original instrument ambience active.
 - **Compare** switches between two editor memories for the current source and shared effects. Switch to B, edit, then click A to return. Copy overwrites the other memory. Level match uses a smoothed RMS estimate for each source before the room returns. It cannot match a muted mic or compensate for a deep polar null. Allow several hits to settle.
 - Save and load three user slots separately for All, Mics, Inserts or Space. Saved presets are shared across Pulso editors on the same account. Only the current settings live in host automation. A/B scratch memories last until the editor closes. No operation changes a tuning, note map or execution profile.
 
-The pickup is a reduced acoustic model. It splits each synthesized source into contact and body radiation bands, estimates their distances and orientations, and delays them independently. The drawing compresses long distances. Room responses are generated from sparse reflection patterns. They are synthetic and have no dependency on external samples.
+With **Radiation** enabled, each capsule receives separate contributions from the parts of the instrument that produce sound. Distance and angle affect their arrival and tone. The drawing compresses long distances. Built-in rooms are synthetic. **Custom IR** uses a WAV you supply.
 
 ### Audio callback boundaries
 
@@ -98,12 +100,14 @@ Keep `EventOrder`, DSP state and delay lines in the processor. Use the returned 
 #include <pm/audio/outputs.hpp>
 #include <pm/midi/order.hpp>
 
+// Grouped rack layout. For all 27 pairs of a current Multi rack,
+// use Outputs<26, 4> with 13 primary and 13 secondary inputs.
 using Ports = pm::audio::Outputs<13, 4>;
 static_assert(Ports::channels == 28);
 static_assert(Ports::room == 4 && Ports::pair(4) == 5);
 ```
 
-Indices are zero-based. Pass the actual output count to `Ports::Block`, then call `valid()` or `clear(frames)` and handle failure before dereferencing stereo pointers. The caller still owns buffers and frame lengths. Keep the existing stereo sum, limiter, note map, CC mapping and product parameter IDs in the instrument. See [the compilable example](examples/adapter.cpp).
+Indices are zero-based. The 28-channel example covers 13 parts and Room. A current 13-part Multi plug-in declares 54 channels, including the 13 B pairs. Select a template matching the complete layout. Pass the actual output count to `Ports::Block`, then call `valid()` or `clear(frames)` and handle failure before dereferencing stereo pointers. The caller still owns buffers and frame lengths. Keep the existing stereo sum, limiter, note map, CC mapping and product parameter IDs in the instrument. See [the compilable example](examples/adapter.cpp).
 
 DSP sample rates are positive and expressed in Hz. Time constants are in seconds. Contact position and hardness use 0–1. The original tuning and loss conventions are distinct, as described in [the review](docs/Review.md). The room takes about 256 KiB per instance. Allocate it once, set it up at the current rate and size, and clear its state on processor reset.
 
