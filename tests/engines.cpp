@@ -177,6 +177,27 @@ static void pointShapes(){
     float p[5]{};
     auto write=[&](int id,float value){p[id]=value;};
     auto click=[&](pm::ui::Rect r){assert(pad.down(r.cx(),r.cy(),false,data,entry,write));};
+    for(bool compactPanel:{false,true})for(bool expanded:{false,true}){
+        pad.shortView=compactPanel;pad.open=expanded;
+        auto area=pad.area(expanded),plot=pad.plotArea(expanded);
+        assert(area.w==area.h&&plot.w==plot.h);
+        if(expanded){
+            assert(area.cx()==pad.panel().cx());
+            assert(area.y+area.h<=pad.panel().y+pad.panel().h);
+        }else{
+            assert(area.x+area.w<=pad.shape(0,false).x&&area.x+area.w<=pad.expand.x);
+            assert(area.y+area.h<=pad.number(0).y);
+        }
+        click(area);
+        assert(pad.drag==0&&p[0]==64&&p[2]==64);
+        for(int dx:{0,plot.w/2,plot.w-1}){
+            pad.move(plot.x+dx,plot.y+plot.h-1-dx,data,write);
+            assert(p[0]==p[2]&&p[0]==(dx==0?0:dx==plot.w-1?127:64));
+        }
+        pad.move(plot.x,plot.y,data,write);assert(p[0]==0&&p[2]==127);
+        pad.move(plot.x+plot.w-1,plot.y+plot.h-1,data,write);assert(p[0]==127&&p[2]==0);
+    }
+    pad={};
     click(pad.expand);assert(pad.open);
     click(pad.shape(1,true));assert(p[4]==1);
     click(pad.slider(1));assert(std::abs(p[3]-50)<2&&p[1]==0);

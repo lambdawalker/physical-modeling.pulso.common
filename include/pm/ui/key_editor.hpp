@@ -16,6 +16,8 @@ struct KeyEditor {
     static constexpr Rect page(int i){return {672+141*i,198,138,26};}
     static constexpr Rect gestureBox{672,237,218,30},faceBox{898,237,194,30};
     static constexpr Rect pad{672,236,184,184},shape{866,236,226,26};
+    static constexpr Rect plot=pad.inset(7);
+    static_assert(plot.w==plot.h);
     static constexpr Rect mode(int i){return {672+141*i,240,137,32};}
     static constexpr Rect footer(int i){return {672+85*i,466,80,32};}
     static constexpr Rect row(int j,int section){
@@ -56,8 +58,9 @@ struct KeyEditor {
     }
     static void chart(theme::Brush& g,play::Kind k,play::Profile p){
         using namespace play;using namespace theme;
-        g.frame(pad,well,8);
-        Rect plot=pad.inset(7);
+        g.frame(pad,well,6);
+        // The square is the coordinate chart. Shade unplayable corners on heads.
+        g.fill(plot,0x142024);
         int dim=plot.w-1;
         double a=p[Rotation]*.017453292519943295,c=std::cos(a),s=std::sin(a);
         int x=plot.x+int(std::lround(p[X]*dim/127.)),y=plot.y+dim-int(std::lround(p[Y]*dim/127.));
@@ -71,7 +74,7 @@ struct KeyEditor {
                 double u=(dx*c+dy*s)/rx,w=(dy*c-dx*s)/ry;
                 if(p[Shape]?std::max(std::abs(u),std::abs(w))<=1:u*u+w*w<=1){if(first<0)first=i;last=i;}
             }
-            g.fill({plot.x+cut,plot.y+j,dim-2*cut+1,1},0x192326);
+            g.fill({plot.x+cut,plot.y+j,dim-2*cut+1,1},p.disk(k)?0x223135:0x192326);
             if(first>=0){
                 g.fill({plot.x+first,plot.y+j,last-first+1,1},0x228879);
                 g.fill({plot.x+first,plot.y+j,1,1},teal);g.fill({plot.x+last,plot.y+j,1,1},teal);
@@ -161,7 +164,6 @@ struct KeyEditor {
     template<class Write>bool move(int x,int y,play::Book b,Write write){
         if(!open()||drag<0)return false;
         if(drag==9){
-            auto plot=pad.inset(7);
             change(b,play::X,int(std::round(127*Track{plot.x,plot.x+plot.w-1}.fraction(x))),write);
             change(b,play::Y,int(std::round(127*Track{plot.y+plot.h-1,plot.y}.fraction(y))),write);
         }else{
