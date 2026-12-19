@@ -2,7 +2,7 @@
 
 Reusable C++20 building blocks and offline tools for percussion plug-ins and standalone apps. In the Pulso workspace, `Common/` sits beside `Art/`, Foundry, Madera, Cuero, Dueto, Chispa and Semilla. Each project builds independently.
 
-[Workspace review and adoption plan](docs/Review.md) · [Small adapter example](examples/adapter.cpp) · [License](LICENSE)
+[Engine architecture](docs/Engines.md) · [Workspace review and adoption plan](docs/Review.md) · [Small adapter example](examples/adapter.cpp) · [License](LICENSE)
 
 ## Try it locally
 
@@ -27,7 +27,10 @@ Add `include/` to the compiler's search path. The MIDI, routing, DSP, geometry, 
 | Include under `pm/` | Responsibility | Caller supplies |
 |---|---|---|
 | [midi/order.hpp](include/pm/midi/order.hpp) | Order MIDI events by frame, put ordinary CCs before notes at equal times | DPF-compatible event with `frame`, `size` and `data` |
-| [midi/file.hpp](include/pm/midi/file.hpp) | Encode a standard single-track MIDI file at 480 PPQ | Timed note events, tempo, optional minimum track length |
+| [midi/file.hpp](include/pm/midi/file.hpp) | Encode a standard single-track MIDI file at 480 PPQ | Timed notes and control changes, tempo, optional minimum track length |
+| [audio/event_queue.hpp](include/pm/audio/event_queue.hpp) | Transfer one snapshot of UI events per audio block | Event type and power-of-two capacity |
+| [engines/strike/surface.hpp](include/pm/engines/strike/surface.hpp) | Encode a strike and a position on one of several areas | Area enum, area count, XY and action |
+| [engines/strike/excitation.hpp](include/pm/engines/strike/excitation.hpp) | Edge overlap, force projection and additive impact pulses | Contact geometry, mode shapes, shear and a caller-owned ring buffer |
 | [audio/outputs.hpp](include/pm/audio/outputs.hpp) | Reserve a fixed room pair and map each dry voice to stereo | Voice count, room position, actual output span |
 | [dsp/resonators.hpp](include/pm/dsp/resonators.hpp) | Driven resonator, contact noise, two quadrature mode variants | Excitation, frequency, loss, bend and hand sensitivity |
 | [dsp/radial_modes.hpp](include/pm/dsp/radial_modes.hpp) | Normalized membrane shape table | Generated with [membrane.py](tools/membrane.py) |

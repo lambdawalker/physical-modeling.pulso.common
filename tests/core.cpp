@@ -50,6 +50,15 @@ void files() {
     const Bytes expected = {'M','T','h','d',0,0,0,6,0,0,0,1,1,224,'M','T','r','k',0,0,0,26,
         0,255,81,3,7,161,32, 0,145,27,105, 0,144,38,92, 129,0,145,27,0, 129,156,32,255,47,0};
     assert(encode({{128,27,0,1},{0,27,105,1},{0,38,92}},120,20128) == expected);
+    assert(encodeTrack({{128,TrackEvent::note,27,0,1},{0,TrackEvent::note,27,105,1},
+                        {0,TrackEvent::note,38,92}},120,20128) == expected);
+    auto mixed = encodeTrack({{6,TrackEvent::note,48,0,15},{0,TrackEvent::control,11,64,15},
+                              {0,TrackEvent::note,48,117,15}},120);
+    const Bytes payload = {0,191,11,64, 0,159,48,117, 6,159,48,0, 0,255,47,0};
+    assert(mixed.size() == 29 + payload.size());
+    assert(std::equal(payload.begin(), payload.end(), mixed.begin() + 29));
+    assert(encodeTrack({{0,TrackEvent::control,128,0}},120).empty());
+    assert(encodeTrack({{0,TrackEvent::control,3,-1}},120).empty());
     assert(encode({}, 0).empty() && encode({}, NAN).empty());
     assert(encode({{-1,60,120}}, 96).empty());
     assert(encode({{0,128,120}}, 96).empty());

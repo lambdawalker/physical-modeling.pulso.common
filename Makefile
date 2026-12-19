@@ -3,17 +3,19 @@ CXX ?= c++
 PYTHON ?= python3
 WORKSPACE ?= ..
 COMMON_FLAGS = -std=c++20 -Wall -Wextra -Werror -O2 -fno-exceptions -fno-rtti -Iinclude
-HEADERS = $(wildcard include/pm/*/*.hpp include/pm/ui/detail/*.hpp)
+HEADERS = $(wildcard include/pm/*/*.hpp include/pm/*/*/*.hpp)
 
 .PHONY: test compare audit graphics drag
-test: build/core build/adapter
+test: build/core build/adapter build/engines
 	./build/adapter
 	./build/core
+	./build/engines
 	$(PYTHON) -B -m unittest discover -s tests -p 'test_*.py'
 
 build/core: tests/core.cpp $(HEADERS)
+build/engines: tests/engines.cpp $(HEADERS)
 build/adapter: examples/adapter.cpp $(HEADERS)
-build/core build/adapter:
+build/core build/adapter build/engines:
 	mkdir -p build
 	$(CXX) $(CPPFLAGS) $(COMMON_FLAGS) $(CXXFLAGS) -UNDEBUG $< -o $@
 
