@@ -63,13 +63,19 @@ class PulsoProcessor extends scope.WamProcessor {
         if(bytes?.length>=2)this.engine._pulso_midi(bytes[0],bytes[1],bytes[2]??0);
     }
     _onTransport(data) {
-        const beat=(data.currentBar??0)*(data.timeSigNumerator??4);
-        this.engine._pulso_transport(data.tempo??120,beat,data.playing?1:0);
+        this.transport={...data};
     }
     _onSysex() {} _onMpe() {} _onOsc() {}
     _process(start,end,inputs,outputs) {
         if(!outputs[0]?.length)return;
         const count=end-start;
+        if(this.transport) {
+            const t=this.transport,bpm=t.tempo??120;
+            const barBeats=(t.timeSigNumerator??4)*4/(t.timeSigDenominator??4);
+            const elapsed=t.playing?Math.max(0,currentTime+start/sampleRate-(t.currentBarStarted??currentTime)):0;
+            const beat=(t.currentBar??0)*barBeats+elapsed*bpm/60;
+            this.engine._pulso_transport(bpm,beat,t.playing?1:0);
+        }
         this.engine._pulso_render(count);
         const heap=this.engine.HEAPF32;
         for(let i=0;i<count;i++) {

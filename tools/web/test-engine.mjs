@@ -19,6 +19,12 @@ await import(url('processor.js'));
 const compiled=await WebAssembly.compile(fs.readFileSync(path.join(root,'engine.wasm')));
 async function instance(instanceId){const p=new Processor({processorOptions:{moduleId:id,instanceId,groupId:'test',compiled}});await p.ready;p._initialize();p._initialized=true;return p;}
 const a=await instance('first'),b=await instance('second');
+// A 3/4 bar, halfway through the next beat: convert to quarter-note position.
+const transportCall=b.engine._pulso_transport;let observed;
+b.engine._pulso_transport=(...args)=>{observed=args;};
+b._onTransport({currentBar:2,currentBarStarted:-.25,tempo:120,timeSigNumerator:3,timeSigDenominator:4,playing:true});
+b._process(0,1,[],[[new Float32Array(1),new Float32Array(1)]]);
+assert.deepEqual(observed,[120,6.5,1]);b.engine._pulso_transport=transportCall;b.transport=null;
 const state=a._getState(),keys=Object.keys(state.parameterValues),key=keys[0],info=a._parameterInfo[key];
 const original=state.parameterValues[key].value,changed=original===info.minValue?info.maxValue:info.minValue;
 a._setParameterValue({id:key,value:changed,normalized:false});
