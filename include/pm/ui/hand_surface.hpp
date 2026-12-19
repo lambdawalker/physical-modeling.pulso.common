@@ -19,6 +19,14 @@ struct HandSurface {
         int x=727+(j%4)*103,y=235+(j/4)*124;
         return {{x-30,y-30,60,60},{x-39,y+32,78,25},{}};
     }
+    static constexpr Dial dual(int j,bool depth){
+        auto d=dial(j);
+        int x=d.knob.cx(),y=d.knob.cy();
+        d.knob={x-28,y-28,56,56};
+        d.value={depth?x:x-51,y+29,51,22};
+        d.ring=depth?2:1;
+        return d;
+    }
     static constexpr int low(int j){return j==2?1:0;}
     static constexpr int high(int j){return j==7?100:127;}
     int value(int j)const{
@@ -41,16 +49,19 @@ struct HandSurface {
         constexpr const char* metal[]={"Front","Bend","Side"};
         return bell?metal[j]:drum[j];
     }
-    void paint(theme::Brush& g,const Entry& input,int first,int pressureId,float pressure,bool bell,const HandTake& take)const{
+    void paint(theme::Brush& g,const Entry& input,int first,int pressureId,float pressure,bool bell,const HandTake& take,
+               const float* values=nullptr,const int* depths=nullptr)const{
         using namespace theme;
         for(int i=0;i<3;i++)g.button(area(i),areaName(i,bell),aim.point.face==i+1);
         constexpr const char* labels[]={"Strike X","Strike Y","Velocity","Rotation","Damp X","Damp Y","Spread","Pressure"};
         for(int i=0;i<8;i++){
             if(bell&&i>=3&&i<7)continue;
-            auto d=dial(i);
+            int var=depths?depths[i]:-1;
+            auto d=var>=0?dual(i,false):dial(i);
+            if(var>=0)dual(i,true).paint(g,input,var,values[var],0,100,{"%"});
             g.center({d.knob.cx()-50,d.knob.y-19,100,20},labels[i],paper,smallBold);
             d.paint(g,input,i==7?pressureId:first+i,i==7?pressure:value(i),low(i),high(i),
-                    i==7?Scale{"%"}:Scale{},-1,i==4||i==5?0xb492fa:i<3?teal:amber);
+                    i==7?Scale{"%"}:Scale{},-1,i==4||i==5?0xb492fa:amber);
         }
         if(bell){
             g.text(686,351,"X follows the metal",paper,bold);

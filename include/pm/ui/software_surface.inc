@@ -24,8 +24,8 @@ struct SoftwareSurface {
         stbtt_fontinfo info{};
         struct Glyph{int x,y,w,h;double advance;std::vector<unsigned char> mask;};
         // Match the code points included by tools/generate_includes.py.
-        static constexpr std::string_view extra[]={"á","·","″","−"};
-        static constexpr int codes[]={0xe1,0xb7,0x2033,0x2212};
+        static constexpr std::string_view extra[]={"á","·","″","−","±"};
+        static constexpr int codes[]={0xe1,0xb7,0x2033,0x2212,0xb1};
         Glyph glyphs[95+std::size(codes)];
         const Glyph& next(std::string_view& text) const {
             unsigned char c=text.front();

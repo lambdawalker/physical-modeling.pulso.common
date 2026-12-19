@@ -4,6 +4,11 @@
 #include <cstdio>
 
 namespace pm::ui {
+inline unsigned partColor(int i){
+    constexpr unsigned palette[]={0x56dfc4,0xffb269,0x88baff,0xf68aa4,0xb69afa,0xd0de75,
+        0x64d1fa,0xea97de,0xf9d45f,0x7fd28c,0xff9170,0x93a3ec,0xccaf93};
+    return i<0?0x839198:palette[i%13];
+}
 namespace theme {
 inline constexpr unsigned backgroundColor=0x111619, surface=0x1c2225, well=0x0c0e11,
     raised=0x293135, edge=0x374046, ink=0x132023, paper=0xededf1, sand=0xe0cdb6,
@@ -138,8 +143,14 @@ struct Turn {
 
 struct Dial {
     Rect knob,value,cc;
+    // 0 = single, 1 = inner value, 2 = outer variation. The hit regions
+    // share a center but never overlap. Drag capture stays with the ring.
+    int ring=0;
     constexpr bool contains(int x,int y)const{
-        return knob.contains(x,y)||value.contains(x,y)||cc.contains(x,y);
+        if(value.contains(x,y)||cc.contains(x,y))return true;
+        if(!knob.contains(x,y))return false;
+        int dx=x-knob.cx(),dy=y-knob.cy(),r=knob.w/2-9;
+        return !ring || (dx*dx+dy*dy<=r*r)==(ring==1);
     }
     bool start(Entry& input,int id,int x,int y,Scale scale={})const{
         if(cc.contains(x,y))input.begin(id,Entry::Controller);
@@ -150,46 +161,84 @@ struct Dial {
     void paint(theme::Brush& g,const Entry& input,int id,float v,float low,float high,
                Scale scale,int mapping=-1,unsigned color=theme::amber,double actual=-1)const{
         using namespace theme;
-        if(cc.w)input.badge(g,cc,id,mapping);
-        const int x=knob.cx(),y=knob.cy(),r=std::min(knob.w,knob.h)/2-3;
+        if(ring==2)color=teal;
+        if(cc.w&&ring){
+            char s[16];
+            if(mapping>=0)std::snprintf(s,sizeof s,ring==1?"CC %d":"%d",mapping);
+            else std::snprintf(s,sizeof s,"%s",ring==1?"CC --":"--");
+            if(input.editing(id,Entry::Controller))input.field(g,cc,s,color);
+            else{
+                g.fill(cc,mapping<0?0x222a2e:raised,4);
+                g.center(cc,s,mapping<0?muted:color,cc.w<47?tiny:smallBold);
+            }
+        }else if(cc.w)input.badge(g,cc,id,mapping);
+        const int x=knob.cx(),y=knob.cy(),r=std::min(knob.w,knob.h)/2-(ring==1?9:3);
         constexpr double start=2.356194490192345,span=4.71238898038469;
         double angle=start+span*std::clamp((v-low)/(high-low),0.f,1.f);
-        g.fill({x-r,y-r+2,2*r,2*r},well,r);
-        g.fill({x-r+2,y-r+2,2*r-4,2*r-4},edge,r);
-        g.fill({x-r+3,y-r+3,2*r-6,2*r-6},raised,r);
-        g.arc(x,y,r,start,start+span,edge,2.5);
-        if(angle>start)g.arc(x,y,r,start,angle,color,3);
+        if(ring!=2){
+            g.fill({x-r,y-r+2,2*r,2*r},well,r);
+            g.fill({x-r+2,y-r+2,2*r-4,2*r-4},raised,r);
+        }
+        g.arc(x,y,r,start,start+span,edge,ring==2?3.5:2.5);
+        if(angle>start)g.arc(x,y,r,start,angle,color,ring==2?3.5:3);
         auto point=[&](double a,double d){
             return Rect{x+int(std::lround(d*std::cos(a))),y+int(std::lround(d*std::sin(a))),0,0};
         };
-        auto p=point(angle,r*.36),q=point(angle,r*.74);
-        g.line(p.x,p.y,q.x,q.y,color,2.4);
+        if(ring!=2){
+            auto p=point(angle,r*.36),q=point(angle,r*.74);
+            g.line(p.x,p.y,q.x,q.y,color,2.4);
+        }
         if(actual>=0){
             auto t=point(start+span*std::min(actual,1.),r+2);
             g.fill({t.x-2,t.y-2,4,4},paper,2);
         }
         char s[40];
         std::snprintf(s,sizeof s,"%.*f%s%s",scale.decimals,scale.display(v),*scale.unit?" ":"",scale.unit);
+        if(ring==2)std::snprintf(s,sizeof s,"±%.0f%%",double(v));
+        else if(ring&&value.w<70)std::snprintf(s,sizeof s,"%.*f%s",scale.decimals,scale.display(v),scale.unit);
         if(input.editing(id,Entry::Value))input.field(g,value,s,color);
-        else g.center(value,s,color,mono);
+        else g.center(value,s,color,g.measure(s,mono)>value.w-2?tiny:mono);
     }
 };
 
 constexpr Rect playCell(int j){return {668+218*(j%2),123+111*(j/2),210,106};}
-constexpr Dial playDial(int j,bool variation=false){
+// A vertical control with a shared CC strip and two editable readouts.
+constexpr Dial concentric(int x,int y,int width,bool depth){
+    int half=width/2;
+    int badge=std::min(49,half+4);
+    return {{x-25,y-25,50,50},{depth?x:x-half,y+25,half,19},
+            depth?Rect{x+5,y-43,badge-10,18}:Rect{x+3-badge,y-43,badge,18},depth?2:1};
+}
+constexpr Dial playDial(int j,bool depth=false){
     auto r=playCell(j);
-    int x=r.cx()+(variation?42:-42);
-    return {{x-22,r.y+39,44,44},{x-41,r.y+83,82,22},{x-31,r.y+19,62,19}};
+    return concentric(r.cx(),r.y+61,150,depth);
 }
-constexpr Rect toggleAt(int x,int y){return {x-8,y-13,16,26};}
-constexpr Rect variationSwitch(int j){
-    return toggleAt(playCell(j).cx(),playDial(j).knob.cy());
+constexpr Dial pairedRow(Rect r,bool depth){
+    int x=r.x+r.w-164,y=r.cy();
+    return {{x-22,y-22,44,44},{x+(depth?95:23),y-13,70,26},
+            {x+(depth?-66:-119),y-10,depth?40:51,20},depth?2:1};
 }
-inline void paintSwitch(theme::Brush& g,Rect t,bool enabled){
-    using namespace theme;
-    g.fill(t,enabled?teal:edge,8);
-    g.fill({t.x+3,t.y+(enabled?3:13),10,10},enabled?ink:sand,5);
+// Short transport-side controls. Readouts are stacked for finger-size
+// targets and to keep the full keyboard width.
+constexpr Dial dockDial(int j,bool depth=false,int n=4){
+    int w=248/n,x=22+w*j+w/2;
+    return {{x-24,690,48,48},{x-w/2,depth?756:737,w,20},{},depth?2:1};
 }
+constexpr Dial dockChoice(){
+    auto d=dockDial(0);
+    d.ring=0;d.cc={24,756,58,20};
+    return d;
+}
+// The first three dials describe contact. The last one controls damping.
+// Audition velocity belongs on the main panel, separate from articulation.
+constexpr Dial auditionDial(bool depth=false){
+    auto d=playDial(7,depth);
+    if(!depth)d.cc={};
+    return d;
+}
+constexpr Rect dockName{51,644,190,27};
+constexpr Rect dockArrow(int i){return {23+i*219,644,27,27};}
+constexpr Rect dockLabel(int i,int n=4){return {22+i*(248/n),672,248/n,18};}
 constexpr Dial rowDial(Rect r){
     return {{r.x+r.w-144,r.cy()-22,44,44},{r.x+r.w-96,r.cy()-14,96,28},
             {r.x+r.w-221,r.cy()-11,63,22}};
@@ -198,16 +247,16 @@ constexpr Dial articulationDial{{77,713,44,44},{58,756,82,22},{172,748,70,24}};
 constexpr Dial stepDial(Rect r){
     return {{r.x,r.cy()-20,40,40},{r.x+42,r.cy()-12,r.w-42,24},{}};
 }
-inline void pairTitle(theme::Brush& g,int j,const char* name,bool enabled){
+inline void pairTitle(theme::Brush& g,int j,const char* name){
     using namespace theme;
     auto r=playCell(j);
     g.center({r.x,r.y,r.w,17},name,paper,bold);
-    paintSwitch(g,variationSwitch(j),enabled);
 }
-inline void playGrid(theme::Brush& g,const Entry& input,const char* message=nullptr){
+inline void playGrid(theme::Brush& g,const Entry& input,const char* message=nullptr,bool full=false){
     using namespace theme;
     g.fill({881,132,1,424},edge);
     for(int j=1;j<4;++j)g.fill({677,120+j*111,410,1},edge);
+    if(full)return;
     auto r=playCell(7);
     auto label=[&](int dy,const char* s,unsigned color,Type t=regular){
         g.center({r.x,r.y+dy,r.w,18},s,color,t);
@@ -218,8 +267,8 @@ inline void playGrid(theme::Brush& g,const Entry& input,const char* message=null
         label(54,"Esc to cancel",sand);
         if(input.kind==Entry::Controller)label(74,"Delete to reset",sand);
     }else{
-        label(8,"Value",amber,bold);
-        label(28,"Variation",teal,bold);
+        label(8,"Center · Value",amber,bold);
+        label(28,"Ring · Variation",teal,bold);
         label(55,"Drag up or down",sand);
         label(74,message?message:"Click a number or CC",sand);
     }
@@ -277,9 +326,11 @@ struct Slots {
               const char* part="")const{
         using namespace theme;
         auto r=cell(i);bool chosen=selected==i;
-        g.frame(r,chosen?teal:i<used?raised:surface,7,chosen?teal:edge);
+        unsigned tint=partColor(i);
+        g.frame(r,chosen?tint:i<used?raised:surface,7,chosen?paper:edge);
+        if(!chosen&&i<used)g.fill({r.x+2,r.y+6,3,r.h-12},tint,1);
         char s[40];std::snprintf(s,sizeof s,i<used?"%02d  %s":"+ %d",i+1,part);
-        g.text(r.x+8,r.y+18,s,chosen?ink:i<used?paper:muted,mono);
+        g.text(r.x+8,r.y+18,s,chosen?ink:i<used?tint:muted,mono);
         if(i>=used)return;
         g.text(r.x+8,r.y+36,tag,chosen?ink:sand,smallBold);
         Rect rail{r.x+r.w-40,r.y+11,32,6};

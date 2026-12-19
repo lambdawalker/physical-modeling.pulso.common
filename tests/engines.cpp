@@ -3,8 +3,11 @@
 #include <pm/engines/strike/surface.hpp>
 #include <pm/engines/strike/excitation.hpp>
 #include <cassert>
+#include <pm/dsp/performance.hpp>
 #include <pm/ui/hand_surface.hpp>
 #include <pm/ui/strike_pad.hpp>
+#include <pm/ui/key_editor.hpp>
+#include <pm/ui/point_pad.hpp>
 #include <pm/engines/strike/aim.hpp>
 #include <pm/engines/strike/hand.hpp>
 #include <pm/engines/strike/gestures.hpp>
@@ -129,4 +132,119 @@ static void gestures(){
     auto c=g::contact(Shape{.4,.72,1,1,.4},Shape{.98,.12,.1,2,.6},.6,true);
     assert(c.r==.6&&c.hold==0&&c.tone==.1&&c.bright==2&&c.noise==.5);
 }
-int main() { gestures(); hands(); queue(); encoding(); impulses(); }
+static void performance(){
+    using Bank=pm::dsp::DepthBank<10,2,3,7>;
+    static_assert(Bank::id(7,1)==13&&Bank::source(12)==3&&Bank::part(13)==1);
+    pm::dsp::LiveDepths<Bank> depths;
+    depths.set(13,29);
+    depths.set(Bank::map(13),27);
+    assert(depths.control(26,127)&&depths.active[13]==100&&depths.active[11]==0);
+    depths.set(13,29);
+    assert(depths.active[13]==100&&depths.patch[13]==29);
+    assert(!depths.control(121,0)&&depths.active[13]==29);
+    pm::dsp::Performance a,b;
+    a.seed(15,1);b.seed(15,1);
+    for(int j=0;j<100;++j){
+        assert(a.apply(17,0,20,0)==17);
+        b.draw();
+        auto n=a.midi(127,30);
+        assert(n==b.midi(127,30)&&n>=89&&n<=127);
+    }
+}
+static void pointShapes(){
+    pm::dsp::Performance random;
+    for(int shape=0;shape<2;++shape){
+        bool corner=false,right=false,up=false;
+        for(int n=0;n<20000;++n){
+            int cx=n%2?64:0,cy=n%2?64:127;
+            int x=cx,y=cy;
+            random.point(x,y,25,35,shape);
+            assert(x>=0&&x<=127&&y>=0&&y<=127);
+            double dx=(x-cx)/31.75,dy=(y-cy)/44.45;
+            assert(std::abs(dx)<=1&&std::abs(dy)<=1);
+            if(shape==0)assert(dx*dx+dy*dy<=1);
+            corner|=dx*dx+dy*dy>1;
+            right|=dx>.9;up|=dy>.9;
+        }
+        assert(corner==(shape==1)&&right&&up);
+        int x=64,y=64;
+        random.point(x,y,0,0,shape);assert(x==64&&y==64);
+        random.point(x,y,0,35,shape);assert(x==64);
+    }
+    pm::ui::PointPad pad;
+    pm::ui::Entry entry;
+    pm::ui::PointPad::Data data{0,4,0,{0,1,64,25,102,-1},{2,3,64,35,103,-1}};
+    float p[5]{};
+    auto write=[&](int id,float value){p[id]=value;};
+    auto click=[&](pm::ui::Rect r){assert(pad.down(r.cx(),r.cy(),false,data,entry,write));};
+    for(bool compactPanel:{false,true})for(bool expanded:{false,true}){
+        pad.shortView=compactPanel;pad.open=expanded;
+        auto area=pad.area(expanded),plot=pad.plotArea(expanded);
+        assert(area.w==area.h&&plot.w==plot.h);
+        if(expanded){
+            assert(area.cx()==pad.panel().cx());
+            assert(area.y+area.h<=pad.panel().y+pad.panel().h);
+        }else{
+            assert(area.x+area.w<=pad.shape(0,false).x&&area.x+area.w<=pad.expand.x);
+            assert(area.y+area.h<=pad.number(0).y);
+        }
+        click(area);
+        assert(pad.drag==0&&p[0]==64&&p[2]==64);
+        for(int dx:{0,plot.w/2,plot.w-1}){
+            pad.move(plot.x+dx,plot.y+plot.h-1-dx,data,write);
+            assert(p[0]==p[2]&&p[0]==(dx==0?0:dx==plot.w-1?127:64));
+        }
+        pad.move(plot.x,plot.y,data,write);assert(p[0]==0&&p[2]==127);
+        pad.move(plot.x+plot.w-1,plot.y+plot.h-1,data,write);assert(p[0]==127&&p[2]==0);
+    }
+    pad={};
+    click(pad.expand);assert(pad.open);
+    click(pad.shape(1,true));assert(p[4]==1);
+    click(pad.slider(1));assert(std::abs(p[3]-50)<2&&p[1]==0);
+    click(pad.area(true));assert(p[0]==64&&p[2]==64);
+    pad.move(2000,-5,data,write);assert(p[0]==127&&p[2]==127);
+    click(pad.amount(0));assert(entry.editing(1,pm::ui::Entry::Value));
+    click(pad.badge(1));assert(entry.editing(3,pm::ui::Entry::Controller));
+    click(pad.close);assert(!pad.open);
+}
+static void executionProfiles(){
+    namespace ep=pm::play;
+    std::array<float,ep::Book::size(ep::Dueto)> data{};
+    ep::Book book{ep::Cuero,0,3,data.data()};
+    ep::Controls cc;pm::dsp::Performance rng;
+    ep::Route r{0,0};
+    for(int mode=0;mode<3;mode++){
+        data[1]=mode;
+        cc.receive(mode,2,102,mode==1?51:13);
+        cc.receive(mode,2,112,mode==2?26:127);
+        assert(cc.delta(2,0)==-13&&cc.delta(3,0)==0);
+        cc.receive(mode,2,121,0);assert(cc.delta(2,0)==0);
+    }
+    for(auto kind:{ep::Cuero,ep::Dueto,ep::Foundry,ep::Madera,ep::Chispa,ep::Semilla,ep::Surco}){
+        book.kind=kind;
+        for(int layout=1;layout<=4;layout++){
+            data[0]=layout;
+            for(int n=0;n<128;n++){
+                auto route=book.route(n);
+                if(!route.assigned())continue;
+                auto p=book.read(route);
+                assert(p[ep::Gesture]<ep::gestures(book.type(route.part)));
+                assert(route.part<3);
+            }
+        }
+    }
+    book.kind=ep::Cuero;
+    for(int shape=0;shape<2;shape++)for(int angle:{0,22,90,155}){
+        data[book.start(r)+ep::Shape]=shape+1;
+        data[book.start(r)+ep::Rotation]=angle+1;
+        for(int i=0;i<1000;i++){
+            auto hit=cc.strike(book,r,0,rng);
+            assert(ep::Profile::radius(hit[ep::X],hit[ep::Y])<=1);
+            double a=angle*.017453292519943295,x=hit[ep::X]-64,y=hit[ep::Y]-16;
+            double u=(x*std::cos(a)+y*std::sin(a))/10,v=(y*std::cos(a)-x*std::sin(a))/3;
+            assert(std::max(std::abs(u),std::abs(v))<1.000001);
+            if(!shape)assert(u*u+v*v<1.000001);
+        }
+    }
+}
+int main() { executionProfiles(); pointShapes(); performance(); gestures(); hands(); queue(); encoding(); impulses(); }

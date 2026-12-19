@@ -52,7 +52,7 @@ def fonts():
         face = subset.load_font(font.path, opts)
         try:
             sub = subset.Subsetter(options=opts)
-            sub.populate(unicodes=[*range(32, 127), 0xe1, 0xb7, 0x2033, 0x2212])
+            sub.populate(unicodes=[*range(32, 127), 0xe1, 0xb7, 0x2033, 0x2212, 0xb1])
             sub.subset(face)
             buf = BytesIO()
             face.save(buf)

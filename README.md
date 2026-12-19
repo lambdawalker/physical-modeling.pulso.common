@@ -38,7 +38,7 @@ Add `include/` to the compiler's search path. The MIDI, routing, DSP, geometry, 
 | [dsp/rack_gestures.inc](include/pm/dsp/rack_gestures.inc) | Variable damping and lip contact | Rack gesture control indices and mode order |
 | [dsp/room.hpp](include/pm/dsp/room.hpp) | Four-delay hand-drum room | Rate, size 0–2, send and return mix |
 | [ui/geometry.hpp](include/pm/ui/geometry.hpp) | Logical canvas, rectangle and slider transforms | Actual drawable size and layout |
-| [ui/controls.hpp](include/pm/ui/controls.hpp) | Rotary controls, numeric entry, CC badges, vertical switches and scrollable preset slots | Parameter IDs, display units, MIDI mappings and write callbacks |
+| [ui/controls.hpp](include/pm/ui/controls.hpp) | Rotary controls, numeric entry, CC badges, concentric variation rings and scrollable preset slots | Parameter IDs, display units, MIDI mappings and write callbacks |
 | [ui/piano.hpp](include/pm/ui/piano.hpp) | Cuero keyboard, note labels, articulation header, key picking and scrolling | Instrument actions, stroke names, shortcuts and feedback |
 | [ui/painter.hpp](include/pm/ui/painter.hpp) | Text alignment, frames, buttons and tracks | Palette and native draw methods |
 | [ui/triangles.hpp](include/pm/ui/triangles.hpp) | Closest visible triangle and hit coordinates | Centered projected mesh, positive y up, and its articulation lookup |
@@ -51,6 +51,12 @@ Add `include/` to the compiler's search path. The MIDI, routing, DSP, geometry, 
 Use the same `Dial` for painting and hit testing. A vertical drag starts at the current value. A click on the readout or controller badge starts `Entry`. Forward editing keys before handling performance shortcuts. Enter commits once, Escape cancels and Delete on a badge clears the override. Controller numbers 120–127 are reserved for MIDI channel mode. The product owns host gestures, parameter validation, mappings and persistence.
 
 Pass the base and both limits to `varied` in the same units. At 25% on a 0–100 scale, 60 spans 35–85 and 95 spans 70–100. Trimming the interval before drawing avoids bunching hits at a limit. A depth of 0% returns the base and 100% exposes the full range.
+
+Use the amber center for the base value and the teal ring for variation. Each region has its own readout. The value 0% disables variation. Use the same parameter IDs for shortcuts beside the piano and their counterparts in the main panel. Keep discrete gestures, instrument models and transport choices fixed.
+
+[Performance](include/pm/dsp/performance.hpp) provides seeded per-part streams, append-only depth banks, MIDI overrides and bounded offsets. Draw once at contact or at the start of a motion. Carry that offset through the event so continuous modulation still works. The two object racks share [contact sampling](include/pm/dsp/rack_variation.inc). The hand drums, shakers and scrapers keep their own excitation and damping models.
+
+[PointPad](include/pm/ui/point_pad.hpp) shows a compact target beside the keys and an expanded XY view. The amber target is the nominal point. Each teal slider controls one radius as a percentage of the full axis range. Ellipse constrains both offsets to a disk scaled by those radii. Rectangle draws independent bounded offsets. Both collapse to a line when one radius is zero and to the exact target when both are zero. The DSP samples the intersection with the chart at contact, before the instrument maps the point to its physical surface.
 
 ### Audio callback boundaries
 
@@ -119,3 +125,11 @@ For the optional `make compare` check, use full instrument checkouts. The tool r
 Chispa and [Semilla](https://github.com/lambdawalker/physical-modeling.pulso.shakers) share the 2D software surface with product-specific stages for timbales and shakers. Both set `PULSO_BGFX := 0` before including `mk/plugin.mk` to skip the GPU object build. Each portable app includes its namespaced engine directly and passes `--fonts-only` to the standalone build helper. The default still generates both the voice alias and the fonts.
 
 Products can adopt Common and Art independently. The workspace audit checks each consumer's reusable workflow against its own Common Git link. External SDK version checks still apply.
+
+### Keyboard and execution profiles
+
+[Execution profiles](include/pm/play/execution.hpp) give each instance five editable 128-note layouts. Studio starts with the instrument's live key behavior. Rock, Cha-cha, Salsa and Timba start with twelve suggested assignments at C2 (C4 for the two object racks). The layouts are suggestions for fingering and accents. They do not run a sequencer. A key can follow its layout, be silent or reference a part and a reusable execution. A removed part is silent until it returns.
+
+[KeyEditor](include/pm/ui/key_editor.hpp) uses the same coordinates in the native and portable views. The small buttons occupy a dedicated strip above the playing surface. Each part uses the same color on the selector and the key tips. Keep the note that was pressed separate from the destination part, including for roll releases. Save the integer map and profile fields with the host session. Name storage uses three printable ASCII characters per exact 24-bit integer.
+
+At note-on, sample the profile with channel-local displacement. Switches use CC102/103 for the two magnitudes and CC112/113 for their signs (64 and above negate). Bipolar subtracts 64 from CC102/103. Separate subtracts CC112/113 from CC102/103. CC121 restores a neutral pair. A bounded sampler rotates the ellipse or rectangle by the profile angle and rejects hits outside the surface. The profile radii are in chart units (0–127). Zero fixes that local axis. Motion engines interpret the same two axes as travel and hardness or longitudinal and lateral placement.
