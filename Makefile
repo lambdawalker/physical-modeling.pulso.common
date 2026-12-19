@@ -1,6 +1,6 @@
 # Only builds the common library's test executables.
 CXX ?= c++
-PYTHON ?= python3
+UV ?= uv
 WORKSPACE ?= ..
 COMMON_FLAGS = -std=c++20 -Wall -Wextra -Werror -O2 -fno-exceptions -fno-rtti -Iinclude
 HEADERS = $(wildcard include/pm/*/*.hpp include/pm/*/*/*.hpp)
@@ -12,7 +12,7 @@ test: build/core build/adapter build/engines build/studio build/models
 	./build/studio
 	./build/engines
 	./build/models
-	$(PYTHON) -B -m unittest discover -s tests -p 'test_*.py'
+	PYTHONDONTWRITEBYTECODE=1 $(UV) run -m unittest discover -s tests -p 'test_*.py'
 
 build/studio: tests/studio.cpp $(HEADERS) include/pm/ui/model_panel.inc
 build/models: tests/models.cpp $(HEADERS)
@@ -24,10 +24,10 @@ build/core build/adapter build/engines build/studio build/models:
 	$(CXX) $(CPPFLAGS) $(COMMON_FLAGS) $(CXXFLAGS) -UNDEBUG $< -o $@
 
 audit:
-	$(PYTHON) -B tools/audit.py --strict "$(WORKSPACE)"
+	PYTHONDONTWRITEBYTECODE=1 $(UV) run tools/audit.py --strict "$(WORKSPACE)"
 
 compare:
-	CXX="$(CXX)" $(PYTHON) -B tests/compare.py "$(WORKSPACE)"
+	CXX="$(CXX)" PYTHONDONTWRITEBYTECODE=1 $(UV) run tests/compare.py "$(WORKSPACE)"
 
 # Optional integrations. Supply your own matching bgfx headers and objects.
 graphics:

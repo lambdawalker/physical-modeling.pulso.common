@@ -1,3 +1,8 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# ///
 import urllib.request as web, json, zipfile, hashlib, io, pathlib
 for f in json.load(web.urlopen('https://pypi.org/pypi/pysdl2-dll/2.32.10/json'))['urls']:
     for suffix,target in [('universal2','mac'),('2_28_x86_64','linux'),('win_amd64','win')]:

@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# ///
 """Offline page checksum check for the family's ad hoc signed universal binaries."""
 import argparse
 import hashlib

@@ -6,7 +6,7 @@ Reusable C++20 building blocks and offline tools for percussion plug-ins and sta
 
 ## Try it locally
 
-Use GNU Make, a C++20 compiler and Python 3.10 or newer. From the root of this repository run
+Use GNU Make, a C++20 compiler and [uv](https://docs.astral.sh/uv/getting-started/installation/). Each script declares its Python version and dependencies inline. From the root of this repository run
 
 ```sh
 make test
@@ -15,10 +15,10 @@ make compare WORKSPACE=..
 ```
 
 - `test` builds a tiny adapter and runs the C++ and Python tests. It works with no adjacent instrument projects or audio SDKs.
-- `audit` reads sibling DPF projects, checks common literal declarations, and reports byte-identical files and matching C++ declarations. For a machine-readable report run `python3 tools/audit.py .. --json --strict`. A single project directory is also accepted.
+- `audit` reads sibling DPF projects, checks common literal declarations, and reports byte-identical files and matching C++ declarations. For a machine-readable report run `uv run tools/audit.py .. --json --strict`. A single project directory is also accepted.
 - `compare` runs an optional side-by-side check against **trusted** instrument sources with GCC or Clang. It compiles isolated declarations and the reference comparison code in a temporary directory. It does not invoke the instrument makefiles or compile plug-in targets.
 
-Set `CXX` and `PYTHON` to select other tools. Build outputs stay in `build/`. None of these commands installs a plug-in, publishes anything or changes an instrument's sources.
+Set `CXX` or `UV` to select another compiler or uv executable. Build outputs stay in `build/`. None of these commands installs a plug-in, publishes anything or changes an instrument's sources.
 
 ## Include what you need
 
@@ -127,10 +127,10 @@ make graphics CPPFLAGS="-isystem $gfx/vendor/bgfx/include" \
 ### Offline tools
 
 ```sh
-python3 tools/generate_includes.py ../Cuero --out build/cuero --no-fonts
-python3 tools/check_vst3.py ../Cuero/bin/*.vst3
-python3 tools/check_vst3.py --platform win32 ../Foundry/bin/windows/*.vst3
-python3 tools/check_macos.py ../Madera/Source/standalone/out/Madera.app/Contents/MacOS/Madera
+uv run tools/generate_includes.py ../Cuero --out build/cuero --no-fonts
+uv run tools/check_vst3.py ../Cuero/bin/*.vst3
+uv run tools/check_vst3.py --platform win32 ../Foundry/bin/windows/*.vst3
+uv run tools/check_macos.py ../Madera/Source/standalone/out/Madera.app/Contents/MacOS/Madera
 ```
 
 - [Generate includes](tools/generate_includes.py) generates the engine alias and optional fonts. Pulso editors include `Source/Art.hpp` directly. Earlier releases without that header still get a `mesh.inc` extracted from the old scene. Omit `--no-fonts` to embed the same Latin glyphs using Pillow, fontTools and DejaVu Sans. The destination is explicit. Existing generated files there can be replaced.
