@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include <pm/ui/studio.hpp>
 #include <cassert>
+#include <pm/dsp/radiation.hpp>
 #include <limits>
 
 using namespace pm::dsp::studio;
@@ -108,10 +109,98 @@ static void checkInput(){
     assert(press(955,95)&&panel.values.get(bypass)==1);release();
     assert(panel.key(p,true,false,27,write)&&!panel.open);
 }
+static void checkPaths(int sr){
+    namespace ac=pm::acoustic;
+    assert(ac::polar(ac::cardioid,-1)==0&&ac::polar(ac::omni,-1)==1);
+    assert(ac::polar(ac::figure8,-1)==-1&&ac::polar(ac::figure8,0)==0);
+    assert(ac::polar(ac::supercardioid,-1)<0);
+    ac::Vec half{8,10,4};
+    auto bend=ac::bell(half,3,0,.45);
+    assert((bend.contact.position-ac::bell(half,2,1,.45).contact.position).length()<1.e-6);
+    bend=ac::bell(half,3,1,.45);
+    assert((bend.contact.position-ac::bell(half,1,0,.45).contact.position).length()<1.e-6);
+    Rack<1> r;
+    auto s=r.slot[0];
+    s[polarA]=ac::cardioid;
+    r.set(distance,34.3f);
+    r.prepareAll(sr);
+    auto site=ac::Source{{0,0,4},{0,0,1}};
+    r.emit(0,{half,site,site});
+    assert(std::abs(r.field.input[0].target[0].delay-sr*.001)<.001);
+    int first=-1;
+    for(int i=0;i<sr/100;++i)if(std::abs(r.process(0,i==0))>1.e-5&&first<0)first=i;
+    assert(std::abs(first-.001*sr)<1.01);
+    s[backA]=1;r.clear();r.prepareAll(sr);r.emit(0,{half,site,site});
+    for(int i=0;i<sr/100;++i)assert(std::abs(r.process(0,i==0))<1.e-9);
+    s[backA]=0;s[polarB]=ac::cardioid;s[azB]=s[elB]=s[levelB]=s[modelB]=0;
+    s[cmB]=r.get(distance);s[invertB]=1;
+    r.clear();r.prepareAll(sr);r.emit(0,{half,site,site});
+    for(int i=0;i<sr/100;++i)assert(std::abs(r.process(0,i==0))<1.e-8);
+    s[cmB]=75;s[alignTime]=1;
+    r.clear();r.prepareAll(sr);r.emit(0,{half,site,site});
+    r.process(0,.5);
+    assert(r.field.input[0].ray[0].delay==r.other.input[0].ray[0].delay);
+    r.clear();r.prepareAll(sr);r.emit(0,{half,site,site});
+    for(int i=0;i<sr/100;++i)assert(r.process(0,0)==0);
+}
+static void checkRoom(){
+    Rack<1> r;
+    r.bpm=100;r.global[syncNote]=3;r.set(echo,100);r.prepareAll(48000);
+    for(int i=0;i<=14400;i++){
+        double l=0,h=0;r.wet.add(i==0,l,h);
+        if(i<14400)assert(l==0);
+        else assert(l>.67);
+    }
+    r.set(echo,0);r.global[early]=60;r.global[impulse]=80;
+    int previous=0;
+    for(int j=0;j<4;j++){
+        r.global[space]=float(j);r.clear();r.prepareAll(48000);
+        double energy=0;int first=0;
+        for(int i=0;i<16500;i++){
+            double l=0,h=0;r.wet.add(i==0,l,h);
+            if(l!=0&&first==0)first=i;
+            energy+=(l-h)*(l-h);
+        }
+        assert(first>previous&&energy>.001);previous=first;
+        r.wet.clear();
+        for(int i=0;i<16500;i++){double l=0,h=0;r.wet.add(0,l,h);assert(l==0&&h==0);}
+    }
+    r.global[ceiling]=-6;r.global[drive]=18;r.global[bandGain]=12;
+    r.global[quality]=6;r.global[match]=1;r.prepareAll(48000);
+    double l=1,h=-.5;r.limit(l,h);assert(l<.502&&l>0&&h==-.5*l);
+    for(int i=0;i<48000;i++){
+        if(!(i%256)){r.global[frequency]=i%512?60:14000;r.prepareAll(48000);}
+        double y=r.process(0,std::sin(.17*i));
+        assert(std::isfinite(y)&&std::abs(y)<10);
+    }
+}
+static void checkStudioEditor(){
+    using P=pm::ui::StudioPanel;
+    P p{600,{14,125,600,370},true,.4f,2.f};
+    p.open=true;
+    auto click=[&](pm::ui::Rect area){
+        for(bool down:{true,false})
+            assert(p.mouse(p.pair(),true,true,area.cx(),area.cy(),down,false,false,false,
+                           [&](int id,float v){p.values.set(id-600,v);}));
+    };
+    click(P::tab(P::mics));click(P::cell(5,2,228));
+    click(P::cell(3,1,155));click(P::cell(5,4,228));
+    assert(p.values.slot[0][polarA]==2&&p.values.slot[0][polarB]==4);
+    click(P::tab(P::compare));click(P::cell(3,1,190,33));
+    p.values.slot[0][polarB]=0;p.values.set(echo,80);
+    click(P::cell(3,0,190,33));
+    assert(p.values.slot[0][polarB]==4&&p.values.get(echo)==0);
+    click(P::cell(3,1,190,33));
+    assert(!p.values.slot[0][polarB]&&p.values.get(echo)==80);
+    auto bank=p.capture(p.pair());p.values.slot[0][polarB]=2;p.values.set(echo,0);
+    p.apply(p.pair(),bank,pm::ui::RecordingPreset::room,[&](int id,float v){p.values.set(id-600,v);});
+    assert(p.values.slot[0][polarB]==2&&p.values.get(echo)==80);
+}
 int main(){
+    checkRoom();checkStudioEditor();
     Settings f;
     f.set(feedback,1000);assert(f.get(feedback)==82);
     f.set(tone,std::numeric_limits<float>::quiet_NaN());assert(f.get(tone)==0);
-    for(int sr:{44100,48000,96000,192000}){checkModels(sr);checkReturns(sr);}
+    for(int sr:{44100,48000,96000,192000}){checkPaths(sr);checkModels(sr);checkReturns(sr);}
     checkInput();
 }

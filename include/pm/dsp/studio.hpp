@@ -19,23 +19,20 @@ inline constexpr Spec specs[]={
     {"Bypass FX","fx_bypass","",0,1,0},{"Microphone","mic_model","",0,3,0},
     {"Mic distance","mic_distance","cm",4,120,24},{"Mic angle","mic_angle","deg",0,85,0}
 };
-inline constexpr const char* models[]={"Neutral","Dynamic","Condenser","Ribbon"};
 static_assert(std::size(specs)==count);
-struct Settings {
+} // namespace pm::dsp::studio
+#include "recording.hpp"
+namespace pm::dsp::studio {
+struct Settings : Recording {
     std::array<float,count> values{};
     Settings(){for(int i=0;i<count;i++)values[i]=specs[i].initial;}
-    float get(unsigned i)const{return i<count?values[i]:0;}
-    void set(unsigned i,float v){
+    float get(unsigned i,unsigned prefix=count)const{return i<prefix&&i<count?values[i]:read(i-prefix);}
+    void set(unsigned i,float v,unsigned prefix=count){
+        if(i>=prefix){write(i-prefix,v);return;}
         if(i>=count||!std::isfinite(v))return;
         values[i]=std::clamp(i==bypass||i==microphone?std::round(v):v,specs[i].lo,specs[i].hi);
     }
 };
-inline double pole(double hz,double sr){return 1-std::exp(-6.283185307179586*hz/sr);}
-inline double follow(double& state,double x,double c){
-    state+=c*(x-state);
-    if(std::abs(state)<1.e-22)state=0;
-    return state;
-}
 
 // Parallel, phase-consistent bands keep a model change continuous. Per-voice
 // filters are independent of player technique, tuning and the room send.
@@ -46,10 +43,11 @@ class Channel {
     double targetLow=1,targetHigh=1,targetComp=0,targetCut=0,targetHz=0;
     bool fresh=true;
 public:
-    void setup(double sr,int model,double cm,double degrees,const Settings& fx,double trim=1){
+    void setup(double sr,int model,double cm,double degrees,const Settings& fx,double trim=1,bool spatial=false){
         double axis=std::cos(degrees*.017453292519943295);
         nearGain=std::clamp((35-cm)/35.,0.,1.);
         shade=std::clamp(.67*(1-axis)+.0035*(cm-24),0.,.86);
+        if(spatial)nearGain=shade=0;
         for(int i=0;i<4;i++)wanted[i]=i==model?trim:0;
         if(fresh){
             kBass=pole(310,sr);kMid=pole(1050,sr);kTop=pole(3500,sr);kAir=pole(9000,sr);
@@ -96,19 +94,22 @@ public:
 // Preallocated storage. Reset invalidates the old history in constant time.
 // The four-line diffusion network is separate from the instrument's room.
 class Returns {
-    // Up to 750 ms + 10 ms stereo spread and interpolation at 768 kHz.
-    static constexpr unsigned length=583682,span=32768;
+    // Up to 3 seconds + 10 ms stereo spread and interpolation at 768 kHz.
+    static constexpr unsigned length=2311682,span=32768;
     std::vector<float> lines=std::vector<float>(length+4*span);
     unsigned pos=0,written=0,cursor=0,tap[4]{};
     double rate=0,damp[4]{},reflect=0,goalReflect=0,delay=0,goalDelay=0,feedbackGain=0,goalFeedback=0;
     double mix=0,verb=0,goalMix=0,goalVerb=0,slew=0,filter=0,repeat=0;
     double read(unsigned n)const{return n>written?0:lines[(pos+length-n)%length];}
+    RoomIR ir;
 public:
     void clear(){
+        ir.clear();
         pos=written=cursor=0;repeat=0;
         std::fill_n(damp,4,0.);
     }
-    void setup(double sr,const Settings& fx){
+    void setup(double sr,const Settings& fx,double bpm=120){
+        ir.setup(sr,fx,fx.get(bypass)>0);
         bool init=rate!=sr;
         if(init){
             rate=sr;clear();
@@ -116,7 +117,11 @@ public:
             constexpr double delays[]={.0217,.0263,.0319,.0401};
             for(unsigned j=0;j<4;j++)tap[j]=unsigned(std::clamp(sr*delays[j],1.,double(span-1)));
         }
-        goalDelay=std::clamp(fx.get(timeMs)*.001*sr,1.,double(length-2));
+        constexpr double beats[]={0,.25,1./3,.5,.75,1};
+        double division=beats[int(fx.global[syncNote])];
+        if(!std::isfinite(bpm)||bpm<=0)bpm=120;
+        double seconds=division?60*division/std::clamp(bpm,20.,400.):fx.get(timeMs)*.001;
+        goalDelay=std::clamp(seconds*sr,1.,double(length-2)-.010*sr);
         goalReflect=std::exp(-6.907755*.030/fx.get(decay));
         goalMix=fx.get(bypass)?0:fx.get(echo)*.01;
         goalVerb=fx.get(bypass)?0:fx.get(reverb)*.01;
@@ -127,8 +132,9 @@ public:
         }
     }
     void add(double input,double& l,double& r){
+        ir.add(input,l,r);
         if(!goalMix&&!goalVerb&&mix<1.e-7&&verb<1.e-7){
-            if(written)clear();
+            if(written){pos=written=cursor=0;repeat=0;std::fill_n(damp,4,0.);}
             return;
         }
         follow(mix,goalMix,slew);follow(verb,goalVerb,slew);
@@ -164,27 +170,66 @@ struct Rack : Settings {
     std::array<double,4> trims;
     Rack(double dynamic=1,double condenser=1,double ribbon=1)
         :trims{1,dynamic,condenser,ribbon}{}
-    Channel channels[N]{};
+    Channel channels[N]{},secondMic[N]{};
+    acoustic::Array<N> field,other;
+    Insert inserts[N]{};
+    struct Mix {double a=1,b=0,wantA=1,wantB=0;bool fresh=true;};
+    Mix mix[N]{};
     Returns wet;
-    double rate=0;
+    double rate=0,bpm=120,smooth=0,maximum=0,recovery=0,trim[N+1]{};
+    void reset(unsigned i){
+        channels[i]={};secondMic[i]={};inserts[i]={};mix[i]={};
+        field.input[i]={};other.input[i]={};
+    }
     void clear(){
-        for(auto& c:channels)c={};
-        wet.clear();rate=0;
+        for(unsigned i=0;i<N;i++)reset(i);
+        wet.clear();std::fill_n(trim,N+1,1.);rate=0;
     }
     void begin(double sr){
-        if(rate!=sr){clear();rate=sr;}
-        wet.setup(sr,*this);
+        if(rate!=sr){clear();rate=sr;smooth=pole(30,sr);recovery=pole(2,sr);}
+        maximum=!get(bypass)&&global[ceiling]<0?amplitude(global[ceiling]):0;
+        wet.setup(sr,*this,bpm);
     }
-    void prepare(unsigned i,int model,double cm,double degrees,double gain=1){
+    // A linked, zero-lookahead sample peak limiter at each output pair.
+    void limit(double& l,double& r,unsigned pair=N){
+        if(!maximum){trim[pair]=1;return;}
+        double peak=std::max(std::abs(l),std::abs(r));
+        auto& gain=trim[pair];
+        gain=std::min(peak>maximum?maximum/peak:1.,gain+recovery*(1-gain));
+        l*=gain;r*=gain;
+    }
+    void emit(unsigned i,const acoustic::Scene& scene){
+        field.input[i].emit(scene);other.input[i].emit(scene);
+    }
+    void prepare(unsigned i,int model,double cm,double degrees,double gain=1,int source=-1,double speed=343){
+        unsigned j=source<0?i:unsigned(source);
+        auto s=slot[j];
+        auto& a=field.input[i];auto& b=other.input[i];
+        a.place(place(j,false),rate,cm,degrees,speed);
+        b.place(place(j,true),rate,s[cmB],s[angleB],speed);
+        a.align=b.align=s[alignTime]&&s[polarA]&&s[polarB];
         model=std::clamp(model,0,3);
-        channels[i].setup(rate,model,cm,degrees,*this,trims[model]*gain);
+        channels[i].setup(rate,model,cm,degrees,*this,trims[model]*gain,s[polarA]);
+        int secondModel=int(s[modelB]);
+        secondMic[i].setup(rate,secondModel,s[cmB],s[angleB],*this,trims[secondModel],true);
+        auto& m=mix[i];
+        m.wantA=s[muteA]?0:amplitude(s[levelA]);
+        m.wantB=s[muteB]||!s[polarB]?0:amplitude(s[levelB])*(s[invertB]?-1:1);
+        if(m.fresh){m.a=m.wantA;m.b=m.wantB;m.fresh=false;}
+        inserts[i].setup(rate,*this,get(bypass)>0);
     }
     void prepareAll(double sr){
         begin(sr);
-        // The stereo-pair engines have no separate mic placement stage.
-        double gain=(.6+.4*std::cos(.017453292519943295*get(angle)))*std::sqrt(44./(20+get(distance)));
-        for(unsigned i=0;i<N;i++)prepare(i,int(get(microphone)),get(distance),get(angle),gain);
+        double gain=slot[0][polarA]?1:(.6+.4*std::cos(.017453292519943295*get(angle)))*std::sqrt(44./(20+get(distance)));
+        for(unsigned i=0;i<N;i++)prepare(i,int(get(microphone)),get(distance),get(angle),gain,0);
     }
-    double process(unsigned i,double x){return channels[i].process(x);}
+    double process(unsigned i,double x){
+        auto& m=mix[i];
+        auto& a=field.input[i];auto& b=other.input[i];
+        double y=channels[i].process(field.process(i,x,&b))*follow(m.a,m.wantA,smooth);
+        if(b.goal||b.mix>0||m.b!=0)
+            y+=secondMic[i].process(other.process(i,x,&a))*follow(m.b,m.wantB,smooth);
+        return inserts[i].process(y,x);
+    }
 };
 } // namespace pm::dsp::studio
