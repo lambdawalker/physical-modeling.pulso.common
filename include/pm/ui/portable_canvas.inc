@@ -16,6 +16,9 @@ struct PulsoSoftwareCanvas final : ui::Painter, pm::ui::SoftwareSurface {
     void fill(ui::Rect r,unsigned color,int radius=0) override {
         fillRect(r,color,radius);
     }
+    void tint(ui::Rect r,unsigned rgb,int opacity) override {
+        tintRect(r,rgb,opacity);
+    }
     void line(int x,int y,int x2,int y2,unsigned color,double weight=1.5) override {
         stroke(x,y,x2,y2,color,weight);
     }

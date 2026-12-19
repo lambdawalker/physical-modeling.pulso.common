@@ -87,7 +87,7 @@ struct ExecutionSurface {
             coverage+=q.inside;
         }
         // Horizontal runs keep the software and vector backends inexpensive.
-        // Leave alternate interior rows clear to preserve the underlying material.
+        // A translucent interior preserves skin grain, metal and ridges.
         for(int y=0;y<view.h;++y){
             int start=0;
             unsigned last=0;
@@ -98,10 +98,12 @@ struct ExecutionSurface {
                     bool edge=!x||!y||x+1==view.w||y+1==view.h||
                         !pixels[i-1].inside||!pixels[i+1].inside||
                         !pixels[i-view.w].inside||!pixels[i+view.w].inside;
-                    color=edge?(coverage<70?0x007c72:0x56fbe3):y%2?0x118d83:0;
+                    color=edge?(coverage<70?0x007c72:0x56fbe3):0x008a7b;
                 }
                 if(color!=last){
-                    if(last)g.fill({view.x+start,view.y+y,x-start,1},last);
+                    Rect span{view.x+start,view.y+y,x-start,1};
+                    if(last==0x008a7b)g.tint(span,last,146);
+                    else if(last)g.fill(span,last);
                     start=x;last=color;
                 }
             }

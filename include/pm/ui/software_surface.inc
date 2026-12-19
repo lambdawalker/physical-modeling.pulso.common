@@ -65,6 +65,12 @@ struct SoftwareSurface {
             result|=((((bg>>b)&255)*(255-alpha)+((fg>>b)&255)*alpha+127)/255)<<b;
         return result;
     }
+    void tintRect(Rect r,unsigned color,int opacity){
+        int first=std::max(0,pixel(r.x)),last=std::min(screen.w,pixel(r.x+r.w));
+        int end=std::min(screen.h,pixel(r.y+r.h));
+        for(int y=std::max(0,pixel(r.y));y<end;++y)
+            for(int x=first;x<last;++x)screen[y][x]=blend(screen[y][x],color,opacity);
+    }
     // Fill each straight span in one pass. Only the curved edges need coverage.
     void fillRect(Rect r,unsigned color,int radius=0) {
         if(r.w<=0||r.h<=0)return;
