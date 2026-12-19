@@ -15,6 +15,16 @@ Use the smallest set of headers the instrument needs. Each VST owns its voice li
 
 Keep future reusable motion or scraping algorithms in sibling directories under `pm/engines/`. A family can use the audio and DSP headers directly. There is no required voice base class or shared list of articulations.
 
+## Connect an instrument to Model + I/O
+
+1. Configure the [rack](../include/pm/dsp/studio.hpp) with `options.setup(family, modelStart, multi)`. Append the [model parameters](../include/pm/dsp/model_parameter.inc) after existing controls. Keep inapplicable offsets reserved. The hidden meter outputs report spectrum bands, peak frequency and impulse readiness.
+2. Call `perform(part)` on a played stroke. The [player](../include/pm/dsp/modelling.hpp) supplies a gesture and the rack latches the contact and material response. Apply those values through the native voice. A rebound, a grain landing or a ridge crossing belongs to the original stroke.
+3. Supply the performed source pose with `emit`. Prepare the rack for the current rate and pass the native sample and its `Emission` to `process`. [Field paths](../include/pm/dsp/field.hpp) propagate contact, body, shell and port to each capsule. Any residual between the sample and component sum goes to the body. A closed instrument may have a silent port.
+4. Use `options.grouped()` to distinguish the first-pair mix from split output. When `options.split()` is true, write `capsuleA` and `capsuleB` separately. Call `returns` once per frame to include both built-in effects and imported convolution. Keep the [room index](Modeling.md#outputs) stable.
+5. Feed `monitor` once per sample, including silence. It advances the player clock as well as the [spectrum](../include/pm/dsp/capture.hpp). Do this with the editor closed too.
+
+Run `make test` at the Common root. [Model tests](../tests/models.cpp) exercise the shared components. The [workspace regression check](https://github.com/lambdawalker/physical-modeling.pulso/blob/main/docs/escenario.md#regression-checks) also runs every instrument adapter at the engine level.
+
 ## Discrete strikes
 
 Foundry uses one resonating shell per bell. Its controller map and 3D picker resolve to the same point. A tap snapshots the point, action and velocity. New blows add forces to the shell while earlier vibrations decay.
