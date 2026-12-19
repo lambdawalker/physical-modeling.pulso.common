@@ -28,7 +28,9 @@ endif
 include DPF/Makefile.plugins.mk
 all: vst3 clap-versioned
 .PHONY: clap-versioned
-clap-versioned:
+# Both invocations share DPF's UI archive. Finish the first format before
+# starting recursive make, otherwise parallel jobs can rebuild it while linking.
+clap-versioned: vst3
 	$(MAKE) clap PULSO_CLAP_ONLY=1
 BUILD_CXX_FLAGS += -DPULSO_CLAP_VERSION=\"$(PULSO_VERSION)\"
 BUILD_CXX_FLAGS += -std=c++20 -I$(PULSO_COMMON)/include
