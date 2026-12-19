@@ -56,6 +56,8 @@ Use the amber center for the base value and the teal ring for variation. Each re
 
 [Performance](include/pm/dsp/performance.hpp) provides seeded per-part streams, append-only depth banks, MIDI overrides and bounded offsets. Draw once at contact or at the start of a motion. Carry that offset through the event so continuous modulation still works. The two object racks share [contact sampling](include/pm/dsp/rack_variation.inc). The hand drums, shakers and scrapers keep their own excitation and damping models.
 
+[PointPad](include/pm/ui/point_pad.hpp) shows a compact target beside the keys and an expanded XY view. The amber target is the nominal point. Each teal slider controls one radius as a percentage of the full axis range. Ellipse constrains both offsets to a disk scaled by those radii. Rectangle draws independent bounded offsets. Cross moves one axis at a time. All three collapse to a line when one radius is zero and to the exact target when both are zero. The DSP samples the intersection with the chart at contact, before the instrument maps the point to its physical surface.
+
 ### Audio callback boundaries
 
 Keep `EventOrder`, DSP state and delay lines in the processor. Use the returned event pointer only for the current block. Sorted input aliases the source. The default 512-event scratch capacity matches the existing DPF adapters. An oversized block passes through intact in its original order. Size the template for any host that can exceed this limit.

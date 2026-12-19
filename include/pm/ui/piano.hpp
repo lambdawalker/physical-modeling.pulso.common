@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 #include "controls.hpp"
+#include "point_pad.hpp"
 
 namespace pm::ui {
 

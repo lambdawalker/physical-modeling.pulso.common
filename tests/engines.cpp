@@ -6,6 +6,7 @@
 #include <pm/dsp/performance.hpp>
 #include <pm/ui/hand_surface.hpp>
 #include <pm/ui/strike_pad.hpp>
+#include <pm/ui/point_pad.hpp>
 #include <pm/engines/strike/aim.hpp>
 #include <pm/engines/strike/hand.hpp>
 #include <pm/engines/strike/gestures.hpp>
@@ -149,4 +150,40 @@ static void performance(){
         assert(n==b.midi(127,30)&&n>=89&&n<=127);
     }
 }
-int main() { performance(); gestures(); hands(); queue(); encoding(); impulses(); }
+static void pointShapes(){
+    pm::dsp::Performance random;
+    for(int shape=0;shape<3;++shape){
+        bool corner=false,right=false,up=false;
+        for(int n=0;n<20000;++n){
+            int cx=n%2?64:0,cy=n%2?64:127;
+            int x=cx,y=cy;
+            random.point(x,y,25,35,shape);
+            assert(x>=0&&x<=127&&y>=0&&y<=127);
+            double dx=(x-cx)/31.75,dy=(y-cy)/44.45;
+            assert(std::abs(dx)<=1&&std::abs(dy)<=1);
+            if(shape==0)assert(dx*dx+dy*dy<=1);
+            if(shape==2)assert(x==cx||y==cy);
+            corner|=dx*dx+dy*dy>1;
+            right|=dx>.9;up|=dy>.9;
+        }
+        assert(corner==(shape==1)&&right&&up);
+        int x=64,y=64;
+        random.point(x,y,0,0,shape);assert(x==64&&y==64);
+        random.point(x,y,0,35,shape);assert(x==64);
+    }
+    pm::ui::PointPad pad;
+    pm::ui::Entry entry;
+    pm::ui::PointPad::Data data{0,4,0,{0,1,64,25,102,-1},{2,3,64,35,103,-1}};
+    float p[5]{};
+    auto write=[&](int id,float value){p[id]=value;};
+    auto click=[&](pm::ui::Rect r){assert(pad.down(r.cx(),r.cy(),false,data,entry,write));};
+    click(pad.expand);assert(pad.open);
+    click(pad.shape(2,true));assert(p[4]==2);
+    click(pad.slider(1));assert(std::abs(p[3]-50)<2&&p[1]==0);
+    click(pad.area(true));assert(p[0]==64&&p[2]==64);
+    pad.move(2000,-5,data,write);assert(p[0]==127&&p[2]==127);
+    click(pad.amount(0));assert(entry.editing(1,pm::ui::Entry::Value));
+    click(pad.badge(1));assert(entry.editing(3,pm::ui::Entry::Controller));
+    click(pad.close);assert(!pad.open);
+}
+int main() { pointShapes(); performance(); gestures(); hands(); queue(); encoding(); impulses(); }

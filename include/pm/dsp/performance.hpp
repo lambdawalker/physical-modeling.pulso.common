@@ -3,6 +3,7 @@
 #include "variation.hpp"
 #include <cmath>
 #include <cstdint>
+#include <type_traits>
 
 namespace pm::dsp {
 // A separate repeatable stream per voice. Adding a depth never disturbs
@@ -17,6 +18,27 @@ struct Performance {
     double apply(double value,double lo,double hi,double depth){
         double u=draw();
         return depth>0?varied(value,lo,hi,depth,u):value;
+    }
+    // Uniform samples inside the intersection of the selected shape and
+    // the playable chart. Bound retries for real-time audio. With one zero
+    // radius all shapes collapse to the same one-dimensional interval.
+    template<class T>void point(T& x,T& y,double dx,double dy,int shape,
+                                double x0=0,double x1=127,double y0=0,double y1=127){
+        double u=x,v=y;
+        if(shape==2&&dx>0&&dy>0){
+            if(draw()<0)dy=0;else dx=0;
+        }
+        for(int attempt=0;attempt<16;attempt++){
+            u=apply(x,x0,x1,dx);v=apply(y,y0,y1,dy);
+            if(shape!=0||dx<=0||dy<=0)break;
+            double a=(u-x)*100/((x1-x0)*dx),b=(v-y)*100/((y1-y0)*dy);
+            if(a*a+b*b<=1)break;
+            u=x;v=y;
+        }
+        if constexpr(std::is_integral_v<T>){
+            // Quantize toward the center so the discrete hit stays inside.
+            x=T(x+std::trunc(u-x));y=T(y+std::trunc(v-y));
+        }else{x=T(u);y=T(v);}
     }
     int midi(int value,double depth,int low=0){
         return int(std::lround(apply(value,low,127,depth)));

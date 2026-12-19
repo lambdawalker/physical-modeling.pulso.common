@@ -6,7 +6,8 @@ using Depths=pm::dsp::DepthBank<total+maxSlots,maxSlots,
     TargetX,TargetY,Velocity,21,30,100+openingDelay,100+endGrip,
     100+handArea,100+edgeDepth,100+slideSpeed,100+pairSensitivity,
     200+frictionId,200+flexId,200+glanceId,200+releaseId,200+doubleId>;
-constexpr int parameterCount=Depths::end;
+constexpr int shapeId(int part){return Depths::end+part;}
+constexpr int parameterCount=Depths::end+maxSlots;
 
 constexpr int rackSource(int b,int field){
     if(field>=TargetX)return -1;
@@ -41,11 +42,9 @@ void varyContact(VoiceType& voice,const float* a,int b,int art,Point& point,doub
     for(int f:Depths::fields){
         double depth=a[Depths::id(f,b)];
         if(f==Velocity)velocity=random.apply(velocity,1./127.,1.,depth);
-        else if(f==TargetX||f==TargetY){
-            auto& v=f==TargetX?point.x:point.y;
-            int n=random.midi(v,depth);
-            if(point.face)v=n;
-        }else{
+        else if(f==TargetX){
+            if(point.face)random.point(point.x,point.y,depth,a[Depths::id(TargetY,b)],int(a[shapeId(b)]));
+        }else if(f!=TargetY){
             auto& v=f>=200?extraPart[f-200]:f>=100?motion[f-100]:control[f];
             const auto& k=f>=200?parts[f-200]:f>=100?gestureControls[f-100]:controls[f];
             v=float(random.apply(v,k.low,k.high,depth));
