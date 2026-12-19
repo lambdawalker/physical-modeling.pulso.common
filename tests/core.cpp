@@ -159,12 +159,12 @@ void editor() {
 void piano() {
     using namespace pm::ui;
     for(int i=0;i<7;++i){
-        auto t=variationSwitch(i);
-        assert(t.w==16&&t.h==26&&t.cy()==playDial(i).knob.cy());
-        for(int side:{-1,1}){
-            assert(t.contains(t.cx(),t.cy()+side*11));
-            assert(!t.contains(t.cx()+side*10,t.cy()));
-        }
+        auto base=playDial(i),depth=playDial(i,true);
+        int x=base.knob.cx(),y=base.knob.cy();
+        assert(base.contains(x,y)&&!depth.contains(x,y));
+        assert(depth.contains(x+21,y)&&!base.contains(x+21,y));
+        for(int dx=-26;dx<=26;++dx) for(int dy=-45;dy<=45;++dy)
+            assert(!base.contains(x+dx,y+dy)||!depth.contains(x+dx,y+dy));
     }
     RackPiano conga(30,84,3,12,0),bongo(30,36,2,12,0),bell(54,65,4,5,0);
     assert(!conga.limit&&!bongo.limit&&!bell.limit);
@@ -192,7 +192,7 @@ void piano() {
     pair.cancelPiano();
     assert(pair.endPiano(600,680)<0);
     pair.select(1,36);
-    auto s=Piano::step(0);
+    auto s=dockArrow(0);
     assert(pair.stepStroke(s.cx(),s.cy())&&pair.padIndex()==15);
 }
 

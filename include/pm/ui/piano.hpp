@@ -151,7 +151,7 @@ struct PairPiano {
     }
     int padIndex()const{return 8*selected+stroke[selected];}
     bool stepStroke(int x,int y){
-        for(int i=0;i<2;++i)if(Piano::step(i).contains(x,y)){
+        for(int i=0;i<2;++i)if(dockArrow(i).contains(x,y)){
             stroke[selected]=(stroke[selected]+(i?1:7))%8;
             return true;
         }
@@ -188,14 +188,45 @@ struct PairPiano {
         cancelPiano();
         return note;
     }
-    void heading(theme::Brush& g,const char* part,const char* name,int midi,char key)const{
+    static constexpr Dial gestureDial(){
+        auto d=dockChoice();d.cc={};return d;
+    }
+    static void gesture(theme::Brush& g,int index,int count,const char* label){
         using namespace theme;
-        Piano::heading(g,part,name);
-        char label[20];
-        std::snprintf(label,sizeof label,"MIDI %d",midi);
-        g.center({36,724,108,32},label,sand,mono);
-        std::snprintf(label,sizeof label,"KEY %c",key);
-        g.center({148,724,108,32},label,teal,mono);
+        g.center(dockLabel(0),"Gesture",sand);
+        gestureDial().paint(g,Entry{},-2,index+1,1,count,{});
+        g.center(dockChoice().cc,label,teal,tiny);
+    }
+    void heading(theme::Brush& g,const char* part,const char* name,int midi,char key,
+                 int index,int count)const{
+        using namespace theme;
+        g.frame(Piano::articulation,surface,10);
+        g.button(dockArrow(0),"<");g.button(dockArrow(1),">");
+        char titleText[64],label[24];
+        std::snprintf(titleText,sizeof titleText,"%s · %s",part,name);
+        g.center(dockName,titleText,paper,bold);
+        std::snprintf(label,sizeof label,"%d / %c",midi,key);
+        gesture(g,index,count,label);
+    }
+    // Compact aliases use the same IDs and edit state as the main panel.
+    static void playControl(theme::Brush& g,const Entry& input,int j,const char* label,
+                            int id,float v,float lo,float hi,Scale scale,int depth,float amount){
+        g.center(dockLabel(j),label,theme::sand);
+        dockDial(j).paint(g,input,id,v,lo,hi,scale);
+        dockDial(j,true).paint(g,input,depth,amount,0,100,{"%"});
+    }
+    template<class Write>
+    static bool playPress(int x,int y,bool right,Entry& input,Turn& turn,int& drag,int j,
+                          int id,float v,float initial,Scale scale,int depth,float amount,Write write){
+        bool outer=dockDial(j,true).contains(x,y);
+        auto dial=dockDial(j,outer);
+        if(!dial.contains(x,y))return false;
+        int i=outer?depth:id;
+        if(!dial.start(input,i,x,y,outer?Scale{"%"}:scale)){
+            if(right)write(i,outer?0.f:initial);
+            else{drag=i;turn={y,outer?amount:v};}
+        }
+        return true;
     }
 private:
     int startOffset=0,startX=0,startY=0;

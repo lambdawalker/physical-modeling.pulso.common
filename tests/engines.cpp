@@ -3,6 +3,7 @@
 #include <pm/engines/strike/surface.hpp>
 #include <pm/engines/strike/excitation.hpp>
 #include <cassert>
+#include <pm/dsp/performance.hpp>
 #include <pm/ui/hand_surface.hpp>
 #include <pm/ui/strike_pad.hpp>
 #include <pm/engines/strike/aim.hpp>
@@ -129,4 +130,23 @@ static void gestures(){
     auto c=g::contact(Shape{.4,.72,1,1,.4},Shape{.98,.12,.1,2,.6},.6,true);
     assert(c.r==.6&&c.hold==0&&c.tone==.1&&c.bright==2&&c.noise==.5);
 }
-int main() { gestures(); hands(); queue(); encoding(); impulses(); }
+static void performance(){
+    using Bank=pm::dsp::DepthBank<10,2,3,7>;
+    static_assert(Bank::id(7,1)==13&&Bank::source(12)==3&&Bank::part(13)==1);
+    pm::dsp::LiveDepths<Bank> depths;
+    depths.set(13,29);
+    depths.set(Bank::map(13),27);
+    assert(depths.control(26,127)&&depths.active[13]==100&&depths.active[11]==0);
+    depths.set(13,29);
+    assert(depths.active[13]==100&&depths.patch[13]==29);
+    assert(!depths.control(121,0)&&depths.active[13]==29);
+    pm::dsp::Performance a,b;
+    a.seed(15,1);b.seed(15,1);
+    for(int j=0;j<100;++j){
+        assert(a.apply(17,0,20,0)==17);
+        b.draw();
+        auto n=a.midi(127,30);
+        assert(n==b.midi(127,30)&&n>=89&&n<=127);
+    }
+}
+int main() { performance(); gestures(); hands(); queue(); encoding(); impulses(); }

@@ -38,7 +38,7 @@ Add `include/` to the compiler's search path. The MIDI, routing, DSP, geometry, 
 | [dsp/rack_gestures.inc](include/pm/dsp/rack_gestures.inc) | Variable damping and lip contact | Rack gesture control indices and mode order |
 | [dsp/room.hpp](include/pm/dsp/room.hpp) | Four-delay hand-drum room | Rate, size 0–2, send and return mix |
 | [ui/geometry.hpp](include/pm/ui/geometry.hpp) | Logical canvas, rectangle and slider transforms | Actual drawable size and layout |
-| [ui/controls.hpp](include/pm/ui/controls.hpp) | Rotary controls, numeric entry, CC badges, vertical switches and scrollable preset slots | Parameter IDs, display units, MIDI mappings and write callbacks |
+| [ui/controls.hpp](include/pm/ui/controls.hpp) | Rotary controls, numeric entry, CC badges, concentric variation rings and scrollable preset slots | Parameter IDs, display units, MIDI mappings and write callbacks |
 | [ui/piano.hpp](include/pm/ui/piano.hpp) | Cuero keyboard, note labels, articulation header, key picking and scrolling | Instrument actions, stroke names, shortcuts and feedback |
 | [ui/painter.hpp](include/pm/ui/painter.hpp) | Text alignment, frames, buttons and tracks | Palette and native draw methods |
 | [ui/triangles.hpp](include/pm/ui/triangles.hpp) | Closest visible triangle and hit coordinates | Centered projected mesh, positive y up, and its articulation lookup |
@@ -51,6 +51,10 @@ Add `include/` to the compiler's search path. The MIDI, routing, DSP, geometry, 
 Use the same `Dial` for painting and hit testing. A vertical drag starts at the current value. A click on the readout or controller badge starts `Entry`. Forward editing keys before handling performance shortcuts. Enter commits once, Escape cancels and Delete on a badge clears the override. Controller numbers 120–127 are reserved for MIDI channel mode. The product owns host gestures, parameter validation, mappings and persistence.
 
 Pass the base and both limits to `varied` in the same units. At 25% on a 0–100 scale, 60 spans 35–85 and 95 spans 70–100. Trimming the interval before drawing avoids bunching hits at a limit. A depth of 0% returns the base and 100% exposes the full range.
+
+Use the amber center for the base value and the teal ring for variation. Each region has its own readout. The value 0% disables variation. Use the same parameter IDs for shortcuts beside the piano and their counterparts in the main panel. Keep discrete gestures, instrument models and transport choices fixed.
+
+[Performance](include/pm/dsp/performance.hpp) provides seeded per-part streams, append-only depth banks, MIDI overrides and bounded offsets. Draw once at contact or at the start of a motion. Carry that offset through the event so continuous modulation still works. The two object racks share [contact sampling](include/pm/dsp/rack_variation.inc). The hand drums, shakers and scrapers keep their own excitation and damping models.
 
 ### Audio callback boundaries
 
