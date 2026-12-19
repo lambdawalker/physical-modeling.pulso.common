@@ -50,4 +50,3 @@ The previous indices stay in place. Rescan the updated Multi plug-in to discover
 ## Inspect
 
 Spectrum and Modes 3D start enabled. Inspect displays the mix before the final output limiter, highlights local peaks and measures the strongest FFT bin. Its slow-motion diagram uses the membrane radial functions for drums and approximate body shapes for other parts. It is a mode illustration, separate from the instrument's live mesh. Choose the Dueto bell with Part 3. Lab imports, comparison, suggestions, blind tests and regression runs are explicit actions in the Pulso workspace tools.
-

@@ -169,3 +169,16 @@ Products can adopt Common and Art independently. The workspace audit checks each
 At note-on, sample the profile with channel-local displacement. Switches use CC102/103 for the two magnitudes and CC112/113 for their signs (64 and above negate). Bipolar subtracts 64 from CC102/103. Separate subtracts CC112/113 from CC102/103. CC121 restores a neutral pair. A bounded sampler rotates the ellipse or rectangle by the profile angle and rejects hits outside the surface. The profile radii are in chart units (0–127). Zero fixes that local axis. Motion engines interpret the same two axes as travel and hardness or longitudinal and lateral placement.
 
 See [Modeling and capture](docs/Modeling.md) for the model switches, player, mic presets, IR limits and Multi routing.
+
+## Version tags
+
+Run [Tag Pulso Common](.github/workflows/tag-library.yml) from main. Supply a stable tag such as `v1.2.0` and the full commit ID. The workflow tests that exact revision, checks that it belongs to main, then creates an annotated Git tag. Repeating the request for the same commit is safe. A conflicting tag fails.
+
+The first two tags are reserved for the commits already used in released instruments.
+
+| Tag | Commit |
+| --- | --- |
+| v1.0.0 | a01391b1c4d97d00c44a41f5ddcd12028b552666 |
+| v1.1.0 | e5dc8e7bfef94a0f2e9fe311969d0f9283dc164f |
+
+Tag each revision once. Use a patch for fixes, a minor version for compatible additions and a major version for breaking changes. Each instrument chooses its own adoption date. The Pulso dependency workflow proposes updates through pull requests.

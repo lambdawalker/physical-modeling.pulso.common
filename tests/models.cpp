@@ -73,4 +73,3 @@ int main(){
     pm::ui::Vertex a{0,0,0,0x30ffffff},b{0,1,0,0x30ffffff},c{1,0,0,0x30ffffff};
     assert(!pm::ui::hitTriangle(a,b,c,.3,.3,0,h));
 }
-
