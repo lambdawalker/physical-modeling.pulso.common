@@ -4,6 +4,8 @@
 #include <pm/engines/strike/excitation.hpp>
 #include <cassert>
 #include <pm/ui/hand_surface.hpp>
+#include <pm/ui/strike_pad.hpp>
+#include <pm/engines/strike/aim.hpp>
 #include <pm/engines/strike/hand.hpp>
 
 namespace strike = pm::engines::strike;
@@ -86,6 +88,14 @@ static void hands() {
     take.begin(120);take.add(tap,24);
     assert(take.events.size()==7&&take.events[0].number==104&&take.events[5].channel==6);
     assert(take.events[5].number==24&&take.events[5].value==120);
+    take.begin(120);take.add(tap,36,false);
+    assert(take.events.size()==5&&take.events[3].number==36);
+    strike::StickInput input;
+    assert(input.control(2,104,43)&&input.channels[2].point.face==rim);
+    assert(input.control(2,104,85)&&input.channels[2].point.face==shell);
+    assert(input.control(2,102,19)&&input.channels[2].point.x==19&&!input.channels[3].point.face);
+    assert(!input.control(2,20,19)&&!input.channels[2].point.face);
+    assert(input.submit("surfaceStrike",message,7,15));
     assert(!decoded.decode("0,64,0,1,1,100",7,15));
     assert(std::abs(wallMode({shell,0,30},1)-wallMode({shell,127,30},1))<1e-12);
 }
