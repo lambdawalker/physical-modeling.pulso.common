@@ -16,6 +16,8 @@ struct Palette {
 template<Palette colors>
 struct Painter {
     virtual void fill(Rect bounds, unsigned color, int radius = 0) = 0;
+    // Painters without compositing support can fall back to an opaque fill.
+    virtual void tint(Rect bounds,unsigned color,int /*opacity*/){fill(bounds,color);}
     virtual void line(int x, int y, int x2, int y2, unsigned color, double weight = 1.5) = 0;
     virtual void arc(int x,int y,int r,double from,double to,unsigned color,double weight) {
         int steps=std::max(1,int(std::ceil((to-from)*r*.65)));

@@ -1,10 +1,33 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 #include "../play/execution.hpp"
-#include "controls.hpp"
+#include "execution_surface.hpp"
 
 namespace pm::ui {
 struct KeyEditor {
+    ExecutionSurface guide;
+    static constexpr int surfaceDrag=10;
+    int dragRoute=-1,dragFace=-1;
+    template<class Build>
+    void project(theme::Brush& g,Rect view,play::Book b,Build build){
+        auto r=selection(b);
+        guide.begin(view,r.part);
+        build(guide,b.type(r.part));
+        guide.paint(g,b.read(r));
+    }
+    void legend(theme::Brush& g,play::Book b,int y)const{
+        auto r=selection(b);auto p=b.read(r);
+        char text[80];
+        std::snprintf(text,sizeof text,"%s %d   /   %s",partType(b.kind,r.part),r.part+1,
+                      play::surface(b.type(r.part),p[play::Face]));
+        g.text(32,y,text,theme::paper,mono);
+        g.fill({225,y-8,9,9},theme::amber,4);
+        std::snprintf(text,sizeof text,"X %d   Y %d",p[play::X],p[play::Y]);
+        g.text(242,y,text,theme::amber,mono);
+        g.fill({386,y-8,12,9},theme::teal,p[play::Shape]?0:4);
+        std::snprintf(text,sizeof text,"±%d   ±%d   /   %d deg",p[play::SpreadX],p[play::SpreadY],p[play::Rotation]);
+        g.text(406,y,text,theme::teal,mono);
+    }
     int note=-1,preferred=0,tab=0,drag=-1;
     static constexpr int nameTag=30000,fieldTag=30001;
     char buffer[13]{};
@@ -26,7 +49,7 @@ struct KeyEditor {
     static constexpr Rect track(Rect r){return {r.x+(r.w>250?132:59),r.y,r.w-(r.w>250?207:117),r.h};}
     static constexpr Rect number(Rect r){return {r.x+r.w-56,r.y,56,r.h};}
     bool open()const{return note>=0;}
-    void choose(int n,int d){note=note==n?-1:n;preferred=std::max(d,0);drag=-1;full=confirm=false;}
+    void choose(int n,int d){guide.clear();note=note==n?-1:n;preferred=std::max(d,0);drag=-1;full=confirm=false;}
     play::Route selection(play::Book b)const{
         auto r=b.route(note);
         return r.assigned()?r:play::Route{std::min(preferred,b.slots-1),0};
@@ -129,7 +152,10 @@ struct KeyEditor {
                 if(input.id==fieldTag+f)input.field(g,number(cell),label,amber);
                 else g.center(number(cell),label,amber,mono);
             }
-            g.center({672,427,420,28},full?"All eight copies are in use. Edit an existing profile.":confirm?"Reset this profile on all keys? Click Reset again.":active.assigned()?"Copy first to edit this key independently.":"Select a profile or click Assign to use these settings.",muted,smallBold);
+            g.center({672,427,420,28},full?"All eight copies are in use. Edit an existing profile.":confirm?"Reset this profile on all keys? Click Reset again.":guide.part>=0?
+                (!guide.visible?"Orbit or zoom to see the point, or click a visible surface.":
+                 active.assigned()?"Drag on the model. Copy first to edit only this key.":"Drag on the model to assign this profile."):
+                active.assigned()?"Copy first to edit this key independently.":"Select a profile or click Assign to use these settings.",muted,smallBold);
         }
         for(int i=0;i<5;i++){
             const char* actions[]={active.assigned()?"Default":"Assign","Copy","Rename",active.silent()?"Default":"Silence","Reset"};
@@ -163,7 +189,21 @@ struct KeyEditor {
     }
     template<class Write>bool move(int x,int y,play::Book b,Write write){
         if(!open()||drag<0)return false;
-        if(drag==9){
+        if(drag==surfaceDrag){
+            auto r=selection(b);
+            if(r.code()!=dragRoute||r.part!=guide.part){drag=-1;return true;}
+            auto hit=guide.at(x,y);
+            if(hit.face!=dragFace)return true;
+            auto p=b.read(r);
+            int oldFace=p[play::Face];
+            p.v[play::Face]=hit.face;
+            p.v[play::X]=int(std::lround(hit.x));
+            p.v[play::Y]=int(std::lround(hit.y));
+            p.project(b.type(r.part));
+            if(oldFace!=hit.face)change(b,play::Face,hit.face,write);
+            change(b,play::X,p[play::X],write);
+            change(b,play::Y,p[play::Y],write);
+        }else if(drag==9){
             change(b,play::X,int(std::round(127*Track{plot.x,plot.x+plot.w-1}.fraction(x))),write);
             change(b,play::Y,int(std::round(127*Track{plot.y+plot.h-1,plot.y}.fraction(y))),write);
         }else{
@@ -172,19 +212,32 @@ struct KeyEditor {
         }
         return true;
     }
-    template<class Write>bool down(int x,int y,bool right,Entry& input,play::Book b,Write write){
+    template<class Write>bool down(int x,int y,bool right,Entry& input,play::Book b,Write write,bool cameraControl=false){
         using namespace play;
         drag=-1;
         if(!open())return false;
         auto in=[&](Rect r){return r.contains(x,y);};
+        if(in(guide.view)){
+            // The viewport belongs to the editor until it closes. Never
+            // audition or orbit on a missed click. Lock the face on press.
+            input.cancel();confirm=full=false;
+            auto r=selection(b);
+            if(right||guide.part!=r.part)return true;
+            bool grab=guide.visible&&std::hypot(x-guide.anchorX,y-guide.anchorY)<=5;
+            dragFace=grab?b.read(r)[Face]:guide.at(x,y).face;
+            if(dragFace<0)return true;
+            dragRoute=r.code();drag=surfaceDrag;
+            if(!grab)move(x,y,b,write);
+            return true;
+        }
         if(!in(frame)){
-            if(y<634||x<287){note=-1;confirm=false;}
+            if(!cameraControl&&(y<634||x<287)){note=-1;confirm=false;guide.clear();}
             return false;
         }
         input.cancel();
         full=false;
         if(!in(footer(4)))confirm=false;
-        if(in(close)){note=-1;return true;}
+        if(in(close)){note=-1;guide.clear();return true;}
         for(int j=0;j<5;j++)if(in(layout(j))){write(b.base,j);return true;}
         for(int j=0;j<3;j++)if(in(page(j))){tab=j;return true;}
         auto r=selection(b);auto k=b.type(r.part);auto p=b.read(r);
