@@ -247,4 +247,67 @@ static void executionProfiles(){
         }
     }
 }
-int main() { executionProfiles(); pointShapes(); performance(); gestures(); hands(); queue(); encoding(); impulses(); }
+// A fake projected face gives deterministic pointer tests without a window.
+void surfaceEditor(){
+    using namespace pm::ui;
+    namespace ep=pm::play;
+    struct Brush final:theme::Brush{
+        void fill(Rect,unsigned,int)override{}
+        void line(int,int,int,int,unsigned,double)override{}
+        int measure(const char*,Type)override{return 0;}
+        void text(int,int,const char*,unsigned,Type)override{}
+    } g;
+    std::array<float,ep::Book::size(ep::Cuero)> data{};
+    ep::Book b{ep::Cuero,32,3,data.data()};
+    KeyEditor e;
+    Entry input;
+    e.choose(62,1);
+    auto& guide=e.guide;
+    const Rect view{10,20,128,128};
+    auto write=[&](int i,float v){data.at(i-b.base)=v;};
+    auto click=[&](int x,int y,bool right=false){return e.down(x,y,right,input,b,write);};
+    auto project=[&]{
+        e.project(g,view,b,[](ExecutionSurface& s,ep::Kind){
+            // A small unplayable occluder and a second face at the right.
+            const Vertex quad[]={{-64,-64,.5f,0},{64,-64,.5f,0},{-64,64,.5f,0},
+                {64,64,.5f,0},{-64,64,.5f,0},{64,-64,.5f,0},
+                {-64,64,.1f,0},{-32,64,.1f,0},{-64,32,.1f,0}};
+            s.raster(quad,std::size(quad),[](Hit h)->ExecutionSurface::Point{
+                if(h.first==6)return {};
+                float x=h.first?127.5f-h.u*128:h.u*128-.5f;
+                float y=h.first?127.5f-h.v*128:h.v*128-.5f;
+                return {x,y,x>=100?2:0};
+            });
+        });
+    };
+    project();
+    assert(guide.visible&&guide.part==1&&guide.anchorX==74&&guide.anchorY==131);
+    assert(guide.at(11,21).face<0&&guide.at(74,131).face==0);
+    assert(click(11,21)&&e.open()&&e.drag<0&&!b.route(62).assigned());
+    assert(click(76,58,true)&&e.drag<0&&!b.route(62).assigned());
+    assert(click(74,131)&&e.move(76,58,b,write));
+    auto r=b.route(62);auto p=b.read(r);
+    assert(r.part==1&&r.index==0&&p[ep::X]==66&&p[ep::Y]==89);
+    auto saved=data;
+    assert(e.move(1,1,b,write)&&e.move(11,21,b,write)&&e.move(122,50,b,write));
+    assert(data==saved); // outside, covered, or across a seam
+    project();
+    assert(guide.anchorX==76&&guide.anchorY==58);
+    auto inside=[&](int x,int y){return guide.pixels[(y-view.y)*128+x-view.x].inside;};
+    assert(inside(85,58)&&!inside(85,56));
+    e.change(b,ep::Shape,1,write);project();assert(inside(85,56));
+    e.change(b,ep::Rotation,90,write);project();assert(!inside(85,56)&&inside(78,67));
+    e.change(b,ep::SpreadX,0,write);e.change(b,ep::SpreadY,0,write);project();
+    assert(guide.visible&&!inside(76,58));
+    assert(click(122,50)&&b.read(r)[ep::Face]==2&&b.read(r)[ep::X]==112);
+    saved=data;
+    data[b.keyId(62)]=ep::Route{0,2}.code();
+    assert(e.move(123,61,b,write)&&e.drag<0&&b.read(r)[ep::X]==112);
+    data=saved;
+    e.tab=1;
+    assert(click(e.plot.cx(),e.plot.cy()));
+    project();
+    assert(!guide.visible); // the selected face has no samples here
+    assert(!click(301,100)&&!e.open()&&guide.part<0);
+}
+int main() { surfaceEditor(); executionProfiles(); pointShapes(); performance(); gestures(); hands(); queue(); encoding(); impulses(); }
