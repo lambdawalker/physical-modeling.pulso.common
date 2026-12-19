@@ -13,7 +13,7 @@ const server=http.createServer((req,res)=>{
     const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']});
     try {
         const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
-        await page.goto(`http://127.0.0.1:${server.address().port}/index.html`);
+        await page.goto(`http://127.0.0.1:${server.address().port}/wam.html`);
         await page.locator('#start').click();
         await page.waitForFunction(()=>document.querySelector('#status').textContent==='Ready',null,{timeout:60000});
         const result=await page.evaluate(async()=>{

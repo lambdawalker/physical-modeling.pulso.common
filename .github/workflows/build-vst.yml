@@ -240,7 +240,7 @@ jobs:
           version: '0.13.6'
       - name: Fetch DSP and pinned web toolchains
         run: |
-          git submodule update --init --depth 1 Source/DPF Source/vendor/pulso/common Source/vendor/pulso/art
+          git submodule update --init --depth 1 Source/DPF Source/vendor/pulso/common Source/vendor/pulso/art Source/vendor/bgfx
           Source/vendor/pulso/common/tools/web/setup.sh "$RUNNER_TEMP/web-toolchain"
       - name: Build browser instrument and WAM
         run: |
@@ -259,6 +259,7 @@ jobs:
           npm install --no-save --prefix "$RUNNER_TEMP/web-test" playwright@1.51.1
           "$RUNNER_TEMP/web-test/node_modules/.bin/playwright" install --with-deps chromium
           NODE_PATH="$RUNNER_TEMP/web-test/node_modules" node Source/vendor/pulso/common/tools/web/test.cjs "dist/web/$PRODUCT"
+          NODE_PATH="$RUNNER_TEMP/web-test/node_modules" node Source/vendor/pulso/common/tools/web/test-editor.cjs "dist/web/$PRODUCT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ${{ inputs.slug }}-web
