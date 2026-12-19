@@ -3,6 +3,8 @@
 #include <pm/engines/strike/surface.hpp>
 #include <pm/engines/strike/excitation.hpp>
 #include <cassert>
+#include <pm/ui/hand_surface.hpp>
+#include <pm/engines/strike/hand.hpp>
 
 namespace strike = pm::engines::strike;
 
@@ -66,4 +68,25 @@ static void impulses() {
         if (samples == 2.75) assert(ring[6][0] > -ring[6][1] && ring[1][1] < 0.);
     }
 }
-int main() { queue(); encoding(); impulses(); }
+static void hands() {
+    using namespace strike::hand;
+    Aim a;
+    a.position(0,127);
+    a.position(1,127);
+    assert(std::abs(Disk(a.point).radius()-1)<1e-10);
+    a.position(0,64);a.position(1,64);
+    assert(Disk(a.point).radius()==0);
+    Fingers pads(a,.5);
+    assert(std::abs(pads.project([](double r,double phi){return r*std::sin(phi);}))<1e-12);
+    Touch tap{a,6,12,120},decoded;
+    char message[64];tap.encode(message);
+    assert(decoded.decode(message,7,15)&&decoded.aim.point==a.point&&decoded.velocity==120);
+    assert(!decoded.decode(message,6,15)&&!decoded.decode("1,2,3,4,5,6junk",7,15));
+    pm::ui::HandTake take;
+    take.begin(120);take.add(tap,24);
+    assert(take.events.size()==7&&take.events[0].number==104&&take.events[5].channel==6);
+    assert(take.events[5].number==24&&take.events[5].value==120);
+    assert(!decoded.decode("0,64,0,1,1,100",7,15));
+    assert(std::abs(wallMode({shell,0,30},1)-wallMode({shell,127,30},1))<1e-12);
+}
+int main() { hands(); queue(); encoding(); impulses(); }
