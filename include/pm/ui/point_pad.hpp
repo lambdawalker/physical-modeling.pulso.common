@@ -17,14 +17,18 @@ struct PointPad {
     bool open=false,large=false;
     int drag=-1,part=0;
     bool shortView=false;
-    static constexpr Rect compact{85,673,122,106},expand{179,673,28,22},close{1056,85,34,30};
-    Rect panel()const{return {660,74,444,shortView?436:498};}
-    Rect area(bool big)const{
-        return big?Rect{674,201,416,shortView?296:357}:Rect{86,698,120,59};
+    static constexpr Rect compact{85,673,122,106},expand{173,732,33,25},close{1056,85,34,30};
+    constexpr Rect panel()const{return {660,74,444,shortView?436:498};}
+    constexpr Rect area(bool big)const{
+        if(!big)return {86,674,83,83};
+        // A single scale keeps equal spreads circular in either panel height.
+        const int side=panel().h-141;
+        return {panel().cx()-side/2,panel().y+127,side,side};
     }
+    constexpr Rect plotArea(bool big)const{return area(big).inset(big?12:5);}
     static constexpr Rect number(int i){return {85+61*i,758,61,20};}
     static constexpr Rect shape(int i,bool big){
-        return big?Rect{937+52*i,85,48,30}:Rect{86+46*i,673,44,22};
+        return big?Rect{937+52*i,85,48,30}:Rect{173,674+29*i,33,25};
     }
     static constexpr Rect box(int i){return {674+i*211,125,205,66};}
     static constexpr Rect slider(int i){return {box(i).x+9,158,127,27};}
@@ -71,8 +75,9 @@ struct PointPad {
         }else{
             g.frame(expand,open?teal:raised,5);
             unsigned inkColor=open?ink:paper;
-            g.line(188,689,198,679,inkColor);
-            g.line(191,679,198,679,inkColor);g.line(198,679,198,686,inkColor);
+            int x=expand.cx(),y=expand.cy();
+            g.line(x-5,y+5,x+5,y-5,inkColor);
+            g.line(x-2,y-5,x+5,y-5,inkColor);g.line(x+5,y-5,x+5,y+2,inkColor);
         }
         for(int i=0;i<2;i++){
             auto r=shape(i,big);
@@ -104,7 +109,7 @@ struct PointPad {
             if(input.editing(v.id,Entry::Value))input.field(g,r,text,amber);
             else g.center(r,text,amber,big?mono:smallBold);
         }
-        auto r=area(big),plot=r.inset(big?12:5);
+        auto r=area(big),plot=plotArea(big);
         g.frame(r,well,big?10:5);
         int w=plot.w-1,h=plot.h-1;
         for(int j=1;j<(big?4:2);j++){
@@ -140,7 +145,7 @@ struct PointPad {
     template<class Write>bool move(int x,int y,Data d,Write write)const{
         if(drag<0)return false;
         if(drag==0){
-            auto r=area(large).inset(large?12:5);
+            auto r=plotArea(large);
             auto update=[&](const Axis& v,double u){
                 write(v.id,float(std::round(v.low+u*(v.high-v.low))));
             };
