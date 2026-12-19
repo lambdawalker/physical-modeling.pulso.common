@@ -6,8 +6,8 @@ product=${1:?expected product}
 identifier=${2:?expected application bundle ID}
 mkdir -p Downloads dist
 cd Source
-make -j2 vst3
-make -j2 MULTI=1 vst3
+make -j2 vst3 clap-versioned
+make -j2 MULTI=1 vst3 clap-versioned
 for target in linux win aarch64 x86_64; do
   standalone/build.sh "$target"
 done
