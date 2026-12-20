@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pulso · Instrument</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111619;color:#eee9dd;font:15px system-ui}main{max-width:1400px;margin:auto;padding:20px}header{display:flex;align-items:center;gap:16px;flex-wrap:wrap}h1{font-size:24px;margin:0;margin-right:auto}button,a{font:inherit;color:inherit}button{background:#263237;border:1px solid #52615f;border-radius:6px;padding:9px 14px;cursor:pointer}button:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid #e9ae59}#start{background:#e9ae59;color:#111619}#viewport{overflow:auto;margin:16px 0;background:#111619}canvas{display:block;width:100%;height:auto;aspect-ratio:7/5;outline:none;touch-action:none}small,p{color:#b1bcb9}#status{min-height:1.5em}a{color:#e9ae59}input{display:none}@media(max-width:700px){main{padding:10px}canvas{min-width:840px}header{gap:8px}small{display:block}}
+</style>
+<main><header><h1>Pulso</h1><button id=start>Start instrument</button><button id=stop disabled>Stop sound</button><button id=midi disabled>Connect MIDI</button><button id=import disabled>Import WAV</button><input id=wav type=file accept=".wav,audio/wav"><button id=fullscreen>Full screen</button><a href="wam.html">WAM / accessible controls</a></header>
+<p id=status role=status>Native controls, physical models and 3D interaction.</p>
+<div id=viewport><canvas id=canvas width=1120 height=800 tabindex=0 aria-label="Instrument editor: playable 3D model, controls and piano"></canvas></div>
+<small>Drag the stage to orbit, scroll to zoom. Click a value to type. Kits saved from the native Library stay in this browser. On narrow screens, scroll horizontally to reach the full editor.</small>
+</main>
+<script type=module>
+import createEditor from './editor.js';
+import descriptor from './config.js';
+const canvas=document.querySelector('canvas'),status=document.querySelector('#status'),start=document.querySelector('#start'),stop=document.querySelector('#stop');
+document.title=descriptor.name+' · Pulso';document.querySelector('h1').textContent=descriptor.name;
+let editor,midiAccess,muted=false;
+const report=error=>status.textContent=error.message||String(error);
+async function sync(){if(editor){editor._pulso_editor_save();await new Promise((resolve,reject)=>editor.FS.syncfs(false,error=>error?reject(error):resolve()));}}
+start.onclick=async()=>{
+ start.disabled=true;status.textContent='Loading editor…';
+ try{
+  if(!editor){editor=await createEditor({canvas,
+   preRun:[module=>{module.ENV.HOME='/home/web';module.FS.mkdirTree('/home/web');module.FS.mount(module.FS.filesystems.IDBFS,{},'/home/web');module.addRunDependency('library');module.FS.syncfs(true,error=>{if(error)console.warn('Browser storage unavailable',error);module.removeRunDependency('library');});}],printErr:message=>console.warn(message),onStatus:message=>status.textContent=message,onAbort:message=>{status.textContent='Editor failed: '+message;start.disabled=false;}});editor.callMain([]);}
+  canvas.focus();status.textContent='Ready';start.hidden=true;stop.disabled=false;document.querySelector('#midi').disabled=false;document.querySelector('#import').disabled=false;
+ }catch(error){status.textContent='Could not start: '+error.message;start.disabled=false;}
+};
+document.querySelector('#midi').onclick=async()=>{try{
+ if(!navigator.requestMIDIAccess)throw Error('MIDI is unavailable in this browser. Use the on-screen piano.');
+ midiAccess=await navigator.requestMIDIAccess({sysex:false});
+ const attach=()=>{for(const input of midiAccess.inputs.values())input.onmidimessage=event=>{const [s,k=0,v=0]=event.data;editor._pulso_editor_midi(s,k,v);};};
+ attach();midiAccess.onstatechange=()=>{editor._pulso_editor_stop();attach();};status.textContent='MIDI connected';
+}catch(error){report(error);}};
+document.querySelector('#import').onclick=()=>document.querySelector('#wav').click();
+document.querySelector('#wav').onchange=async event=>{try{const file=event.target.files[0];if(!file)return;if(file.size>32*1024*1024)throw Error('Choose a WAV smaller than 32 MiB');
+ editor.FS.writeFile('/tmp/import.wav',new Uint8Array(await file.arrayBuffer()));editor.ccall('pulso_editor_drop',null,['string'],['/tmp/import.wav']);status.textContent='WAV sent to the native impulse loader';
+}catch(error){report(error);}finally{event.target.value='';}};
+setInterval(()=>sync().catch(report),5000);
+canvas.addEventListener('contextmenu',event=>event.preventDefault());
+document.querySelector('#fullscreen').onclick=async()=>{try{await document.querySelector('#viewport').requestFullscreen();}catch(error){status.textContent=error.message;}};
+stop.onclick=()=>{muted=!muted;editor._pulso_editor_stop();editor._pulso_editor_pause(Number(muted));stop.textContent=muted?'Resume audio':'Stop sound';canvas.focus();};
+document.addEventListener('visibilitychange',()=>{if(!editor)return;if(document.hidden)editor._pulso_editor_stop();editor._pulso_editor_pause(Number(document.hidden||muted));});
+window.addEventListener('blur',()=>editor?._pulso_editor_stop?.());
+</script></html>
