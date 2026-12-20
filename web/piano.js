@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Native labels and execution routes, presented as accessible HTML keys.
-export function mountPiano(root,view,product){
+export function mountPiano(root,view,product,{configureOnKey=false}={}){
  const piano=root.querySelector('.piano'),first=root.querySelector('.first-note'),velocity=root.querySelector('.velocity'),abort=new AbortController();
  const on=(el,type,fn,options={})=>el.addEventListener(type,fn,{...options,signal:abort.signal});
  piano.tabIndex=0;const track=document.createElement('div');track.className='piano-track';piano.append(track);
@@ -37,8 +37,9 @@ export function mountPiano(root,view,product){
   const phrase=!!(label.flags&1),unused=!!(label.flags&2),lit=!!(label.flags&4),chosen=!!(label.flags&8),add=unused&&label.shortcut==='+';
   b.classList.toggle('phrase',phrase);b.classList.toggle('unused',unused);b.classList.toggle('chosen',chosen);b.classList.toggle('lit',lit);b.classList.toggle('add-part',add);
   b.style.setProperty('--part-color','#'+label.color.toString(16).padStart(6,'0'));b.dataset.midi=label.midi;
-  b.setAttribute('aria-disabled',String(unused&&!add));
+  b.setAttribute('aria-disabled',String(unused&&!add&&!configureOnKey));
   const name=names[label.midi%12]+(Math.floor(label.midi/12)-1);
+  if(configureOnKey)b.title='Ctrl-click to edit · touch: hold';
   b.setAttribute('aria-label',`${add?'Add instrument and play':unused?'Unassigned':'Play'} ${name}, MIDI ${label.midi}${label.stroke?', '+label.stroke:''}${label.shortcut?', key '+label.shortcut:''}`);
   b.querySelector('.piano-note').textContent=unused?'':name;b.querySelector('.piano-stroke').textContent=label.stroke;b.querySelector('.piano-shortcut').textContent=label.shortcut;
  }}

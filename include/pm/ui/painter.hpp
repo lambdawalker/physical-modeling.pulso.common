@@ -29,6 +29,11 @@ struct Painter {
             u=nextX;v=nextY;
         }
     }
+    // RGB pixels for small cached previews. Backends can upload/blit directly.
+    virtual void bitmap(Rect r,const unsigned* pixels){
+        for(int y=0;y<r.h;y++)for(int x=0;x<r.w;){int end=x+1;while(end<r.w&&pixels[y*r.w+end]==pixels[y*r.w+x])++end;
+            fill({r.x+x,r.y+y,end-x,1},pixels[y*r.w+x]);x=end;}
+    }
     virtual int measure(const char* label, Type type) = 0;
     virtual void text(int x, int y, const char* label, unsigned color, Type type = regular) = 0;
 

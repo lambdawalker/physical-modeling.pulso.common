@@ -49,9 +49,9 @@ struct Piano {
     }
     struct Key {Rect rect;bool black;};
     Key keys[128];
-    int count,offset,limit;
+    int count,offset,limit,buttonSpace;
 
-    Piano(int first,int length,int scroll,int height=area.h):count(std::clamp(length,1,128)){
+    Piano(int first,int length,int scroll,int height=area.h,bool buttons=true):count(std::clamp(length,1,128)),buttonSpace(buttons?buttonHeight:0){
         int whites=0;
         for(int j=0;j<count;++j)if(!black(first+j))++whites;
         int lead=black(first)?halfSharp:0,tail=black(first+count-1)?halfSharp:0;
@@ -59,13 +59,13 @@ struct Piano {
         limit=std::max(0,width-area.w);
         offset=std::clamp(scroll,0,limit);
         int start=area.x-offset,k=0;
-        height=std::min(height,area.h-(limit?18:0))-buttonHeight;
+        height=std::min(height,area.h-(limit?18:0))-buttonSpace;
         for(int j=0;j<count;++j){
             bool sharp=black(first+j);
             int edge=start+lead+pixels(k);
             int x=sharp?edge-halfSharp:edge;
             int right=sharp?edge+halfSharp:start+lead+pixels(k+1);
-            keys[j]={{x,area.y+buttonHeight,right-x,sharp?height*56/100:height},sharp};
+            keys[j]={{x,area.y+buttonSpace,right-x,sharp?height*56/100:height},sharp};
             if(!sharp)++k;
         }
     }
@@ -77,7 +77,7 @@ struct Piano {
         return {left,area.y-3,std::max(0,end-left),buttonHeight+3};
     }
     int configAt(int x,int y)const{
-        if(y>=area.y+buttonHeight||y<area.y-3)return -1;
+        if(!buttonSpace||y>=area.y+buttonSpace||y<area.y-3)return -1;
         for(int j=0;j<count;j++)if(configure(j).contains(x,y))return j;
         return -1;
     }
@@ -100,7 +100,7 @@ struct Piano {
         return std::clamp(origin-dx,0,limit);
     }
     int wheel(double steps)const{return std::clamp(offset-int(std::lround(steps*pixels(2))),0,limit);}
-    template<class Label>void paint(theme::Brush& g,Label label,play::Book book={},int editing=-1,int selected=-1)const{
+    template<class Label,class Book=play::Book>void paint(theme::Brush& g,Label label,Book book={},int editing=-1,int selected=-1,bool configButtons=true)const{
         using namespace theme;
         g.frame(frame,well);
         for(bool sharp:{false,true})for(int j=0;j<count;++j){
@@ -122,7 +122,7 @@ struct Piano {
                 }else if(route.silent()){unused=true;part=-1;stroke=nullptr;shortcut=0;}
             }
             auto tag=configure(j);
-            if(tag.w>=5){
+            if(configButtons&&tag.w>=5){
                 Rect pad{tag.x+1,area.y,tag.w-2,12};
                 g.fill(pad,editing==midi?paper:unused?raised:0x455157,3);
                 if(editing==midi)g.fill(pad.inset(2),partColor(part),2);
@@ -162,8 +162,8 @@ struct Piano {
 // Show the complete MIDI range. Keep action numbers private to the rack.
 struct RackPiano: Piano {
     int phrases,first;
-    RackPiano(int start,int phraseBase,int,int,int scroll,int height=area.h)
-        :Piano(0,128,scroll,height),phrases(phraseBase),first(start){}
+    RackPiano(int start,int phraseBase,int,int,int scroll,int height=area.h,bool buttons=true)
+        :Piano(0,128,scroll,height,buttons),phrases(phraseBase),first(start){}
     int action(int note)const{
         int j=note-first;
         if(j<0||j>=phrases+6)return -1;
