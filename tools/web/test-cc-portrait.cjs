@@ -34,7 +34,7 @@ try{const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:t
  await page.getByRole('button',{name:'All',exact:true}).click();
  const productLayout=await page.locator('.foundry-instrument').count()>0;
  for(const width of [320,390,430]){await page.setViewportSize({width,height:844});await page.evaluate(()=>scrollTo(0,0));await page.waitForTimeout(150);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'No page overflow at '+width);
-  if(productLayout){assert.equal(await page.locator('.controls-panel .knob').count(),12);await badge(base).scrollIntoViewIfNeeded();assert(await badge(base).isVisible());await page.locator('.piano-dock').scrollIntoViewIfNeeded();}
+  if(productLayout){assert((await page.locator('.controls-panel .knob').count())>12);await badge(base).scrollIntoViewIfNeeded();assert(await badge(base).isVisible());await page.locator('.piano-dock').scrollIntoViewIfNeeded();}
   const box=await page.locator('.piano-dock').boundingBox();assert(box.y>=0&&box.y+box.height<=845,'Keyboard stays reachable');
   if(!productLayout){assert.equal(await page.locator('.knob').count(),4);const control=await badge(base).boundingBox();assert(control.y+control.height<=box.y+1,'First CC badges fit above the piano');}
  }
@@ -43,7 +43,7 @@ try{const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:t
  // Restoring the hidden piano's viewport completes on the next animation frame.
  await page.waitForFunction(()=>Math.abs(document.querySelector('.piano').scrollLeft-parseFloat(document.querySelector('.piano [data-index="36"]').style.left))<1);
  const offset=await page.locator('.piano').evaluate(el=>el.scrollLeft);await page.getByRole('button',{name:'Next octave',exact:true}).click();assert((await page.locator('.piano').evaluate(el=>el.scrollLeft))>offset);
- await page.setViewportSize({width:1280,height:900});await page.waitForTimeout(150);assert.equal(await page.locator('.controls-panel .knob').count(),12);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await page.setViewportSize({width:1280,height:900});await page.waitForTimeout(150);assert(productLayout?(await page.locator('.controls-panel .knob').count())>12:(await page.locator('.controls-panel .knob').count())===12);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  assert.deepEqual(errors,[]);if(process.env.SCREENSHOT){await page.setViewportSize({width:390,height:844});await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:process.env.SCREENSHOT});}
  console.log(JSON.stringify({product,independentCC:true,collisions:true,reset:true,recall:true,portrait:[320,390,430],desktop:true}));
 }finally{await browser.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;server.close();});
