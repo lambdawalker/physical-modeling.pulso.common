@@ -168,3 +168,6 @@ The reusable packaging workflow ships all views in `Product-X.Y.Z-Web-WAM.zip`.
 Product Pages deploys them at `play/`. Actual Android Chrome performance,
 Safari, Firefox and physical MIDI devices need separate acceptance testing.
 Keep all bundled license notices intact.
+
+Touch piano notes start on release, so a swipe remains silent even on a busy
+phone. Mouse presses and computer or hardware MIDI keys support held notes.

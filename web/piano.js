@@ -17,7 +17,10 @@ export function mountPiano(root,view,product){
   button.style.left=(whites*whiteWidth-(sharp?blackWidth/2:0))+'px';button.style.width=(sharp?blackWidth:whiteWidth)+'px';if(!sharp)whites++;
   button.innerHTML='<span class="piano-note"></span><span class="piano-stroke"></span><span class="piano-shortcut"></span>';
   on(button,'pointerdown',e=>{if(e.button!==0)return;const g={id:e.pointerId,index,note:labels[index]?.midi,x:e.clientX,y:e.clientY,started:false};gestures.set(e.pointerId,g);button.setPointerCapture(e.pointerId);
-   g.timer=setTimeout(()=>{if(gestures.has(g.id))g.started=start(index);},120);
+   // Touch must remain silent until release: a delayed move/cancel event on a
+   // busy phone can arrive after a hold timer and turn a swipe into a note.
+   // Mouse and hardware/computer keyboards retain held-note behavior.
+   if(e.pointerType!=='touch')g.timer=setTimeout(()=>{if(gestures.has(g.id))g.started=start(index);},120);
   });
   on(button,'pointermove',e=>{const g=gestures.get(e.pointerId);if(g&&(Math.abs(e.clientX-g.x)>7||Math.abs(e.clientY-g.y)>7))cancel(e.pointerId);});
   on(button,'pointerup',e=>{const g=gestures.get(e.pointerId);if(!g)return;clearTimeout(g.timer);gestures.delete(e.pointerId);if(g.started)stop(g.note);else tap(index);});
