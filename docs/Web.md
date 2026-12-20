@@ -7,7 +7,8 @@ plain HTML editor; WAM 2 hosts load `index.js`.
 
 ## Build and play
 
-Activate **Emscripten 4.0.22**. Clone `https://github.com/webaudiomodules/sdk`
+Activate **Emscripten 4.0.22** and provide a native C++20 compiler (`c++`,
+or override `HOST_CXX`) to generate control-pair metadata. Clone `https://github.com/webaudiomodules/sdk`
 and check out `d425ee7ec0479b2a2ee0940374242356997b8ba6` (SDK 0.0.12).
 Initialize `Source/DPF`, `Source/vendor/pulso/common`, `Source/vendor/pulso/art`
 and `Source/vendor/bgfx`. bgfx supplies the pinned font rasterizer; the browser
@@ -50,9 +51,17 @@ sluggish native view even though audio no longer runs on the rendering thread.
 
 ## HTML / WebGL preview
 
-The alternate view uses real HTML knobs, editable numeric values, searchable
+The alternate view uses concentric HTML knobs: amber center for the base value,
+teal outer ring for variation, with independently editable readouts. Drag either
+vertically, use arrow keys/Home/End, or type a value (Enter commits; Escape
+cancels). Right-click resets the base to its default or variation to zero.
+Parameter pairs come from the native Controls.hpp mappings at build time;
+searching either member finds the pair once. Unpaired parameters retain single
+knobs. On phones the cards use two columns and larger touch targets.
+
+The view also provides searchable
 parameter groups, a touch piano and camera buttons. It fits narrow screens.
-At most 12 parameter controls are mounted at once, including for instruments
+At most 12 control cards are mounted at once, including for instruments
 with thousands of mapping parameters. All exposed writable parameters can be
 found using search or All. Enum parameters currently show numeric IDs; full
 native profile pickers, pattern editing, execution-map editing and the kit
@@ -96,6 +105,8 @@ routing, desktop drag-and-drop and offline/PWA installation are not provided.
   Set `WEBGL1=1` to force the fallback. No substituted audio engine is used.
 - `test-audio-isolation.cjs`: rejects any main-thread ScriptProcessor and
   requires AudioWorklet. Accepts a built directory or deployed URL.
+- `test-concentric.cjs`: real WAM values behind both rings, mouse/touch capture,
+  typed values, keyboard endpoints, automation, preset recall and view switching.
 - `test.cjs`: real WAM audio, independent instances and state recall.
 - `test-engine.mjs`: compiled DSP, state and sample-timed MIDI; `compare.py`
   compares the same bridge compiled natively.
