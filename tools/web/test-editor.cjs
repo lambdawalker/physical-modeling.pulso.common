@@ -75,8 +75,17 @@ const server=http.createServer((req,res)=>{
   await page.evaluate(()=>window.audioProbe.peak=0);await page.locator(`.piano button[data-midi="${['Foundry','Madera'].includes(await page.locator('h1').textContent())?60:36}"]`).click();
   await page.waitForFunction(()=>window.audioProbe.peak>1e-6);
   await page.setViewportSize({width:390,height:844});
-  const mobile=await page.evaluate(()=>({screen:document.documentElement.scrollWidth,view:innerWidth,canvas:document.querySelector('canvas').getBoundingClientRect().width}));
-  assert(mobile.screen<=mobile.view+1,'The HTML editor must fit a mobile screen');assert(mobile.canvas<=390);
+  // ResizeObserver applies cover sizing after the viewport/layout change.
+  // The visible stage must fit; its clipped canvas may be wider than the phone.
+  await page.waitForFunction(()=>{
+   const canvas=document.querySelector('canvas').getBoundingClientRect(),stage=document.querySelector('.stage-canvas');
+   if(!stage)return canvas.width<=innerWidth;
+   const box=stage.getBoundingClientRect();
+   return Math.abs(canvas.width-Math.max(box.width,box.height*604/376))<2&&canvas.height>=box.height-1;
+  });
+  const mobile=await page.evaluate(()=>{const canvas=document.querySelector('canvas').getBoundingClientRect(),stage=document.querySelector('.stage-canvas'),visible=stage?.getBoundingClientRect()||canvas;return {screen:document.documentElement.scrollWidth,view:innerWidth,canvas:canvas.width,visible:{left:visible.left,right:visible.right},clipped:!stage||getComputedStyle(stage).overflow==='hidden'};});
+  assert(mobile.screen<=mobile.view+1,'The HTML editor must fit a mobile screen');
+  assert(mobile.visible.left>=-1&&mobile.visible.right<=mobile.view+1&&mobile.clipped,'The visible 3D stage fits the phone and clips its cover canvas');
   // GPU failure must leave DOM playing and parameter controls operational.
   await page.evaluate(()=>(document.querySelector('canvas').getContext('webgl2')||document.querySelector('canvas').getContext('webgl')).getExtension('WEBGL_lose_context').loseContext());
   await page.waitForTimeout(150);await page.evaluate(()=>window.audioProbe.peak=0);await page.locator(`.piano button[data-midi="${['Foundry','Madera'].includes(await page.locator('h1').textContent())?60:36}"]`).click();
