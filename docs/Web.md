@@ -57,7 +57,21 @@ vertically, use arrow keys/Home/End, or type a value (Enter commits; Escape
 cancels). Right-click resets the base to its default or variation to zero.
 Parameter pairs come from the native Controls.hpp mappings at build time;
 searching either member finds the pair once. Unpaired parameters retain single
-knobs. On phones the cards use two columns and larger touch targets.
+knobs. Each assignable value and variation has its own clickable **CC --** or
+**CC number** badge. The dialog accepts CC 0–119; **Restore factory** (or Delete
+in the controller field) uses the original UI's reset behavior. Escape cancels.
+Assignment and collision handling run through the native panel, preserving its
+routing format and preset recall. Unsupported targets do not show a badge.
+Chispa, Semilla and Surco retain their native distinction between transient MIDI
+overrides and saved knob values; a CC can affect the sound without rewriting
+the saved value.
+
+Portrait phones use two columns, four cards per page, a compact foldable 3D
+stage and a bottom piano with octave buttons. Camera controls open from the
+stage's Camera menu. MIDI, preset files, WAV import, full screen and rendering
+metrics live under **More**. The piano hides while editing a numeric field so
+it does not compete with the phone keyboard. Desktop retains 12 cards per page.
+Rotating or resizing the screen updates the bank without recreating audio.
 
 The view also provides searchable
 parameter groups, a touch piano and camera buttons. It fits narrow screens.
@@ -107,6 +121,10 @@ routing, desktop drag-and-drop and offline/PWA installation are not provided.
   requires AudioWorklet. Accepts a built directory or deployed URL.
 - `test-concentric.cjs`: real WAM values behind both rings, mouse/touch capture,
   typed values, keyboard endpoints, automation, preset recall and view switching.
+- `test-cc-portrait.cjs`: independent CC assignments, 0/119 endpoints, invalid
+  input, collisions, factory reset, preset/view recall, and 320/390/430 px
+  portrait layouts. `test-cc-midi.mjs` renders the actual Wasm engine using
+  browser-assigned routes and checks both controllers change its sound.
 - `test.cjs`: real WAM audio, independent instances and state recall.
 - `test-engine.mjs`: compiled DSP, state and sample-timed MIDI; `compare.py`
   compares the same bridge compiled natively.

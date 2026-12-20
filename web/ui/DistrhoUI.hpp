@@ -54,6 +54,9 @@ public:
     virtual bool onMotion(const MotionEvent&){return false;}
     virtual bool onScroll(const ScrollEvent&){return false;}
     virtual void onDisplay(){}
+    // -2 means this native parameter has no assignable controller.
+    virtual int browserCC(unsigned){return -2;}
+    virtual void browserAssignCC(unsigned,int){}
     unsigned getWidth()const{return pulso_ui::width;}
     unsigned getHeight()const{return pulso_ui::height;}
     double getSampleRate()const{return pulso_ui::rate;}
