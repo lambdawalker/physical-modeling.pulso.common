@@ -3,6 +3,8 @@
 #include <memory>
 static std::unique_ptr<DISTRHO::UI> editor;
 extern "C" {
+EMSCRIPTEN_KEEPALIVE int pulso_ui_cc(unsigned id){return editor?editor->browserCC(id):-2;}
+EMSCRIPTEN_KEEPALIVE void pulso_ui_assign_cc(unsigned id,int cc){if(editor&&cc>=-1&&cc<120)editor->browserAssignCC(id,cc);}
 EMSCRIPTEN_KEEPALIVE void pulso_ui_scene_mode(int mode){pm::ui::browser::sceneOnly=mode;pulso_ui::dirty=true;}
 EMSCRIPTEN_KEEPALIVE const pm::ui::browser::Vertex* pulso_ui_scene_vertices(){return pm::ui::browser::vertices.data();}
 EMSCRIPTEN_KEEPALIVE unsigned pulso_ui_scene_count(){return pm::ui::browser::vertices.size();}

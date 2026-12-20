@@ -56,5 +56,5 @@ export async function mountNativeEditor(plugin,canvas,{report=console.error,onFi
  on(canvas,'blur',()=>editor._pulso_ui_focus(0));
  on(canvas,'focus',()=>editor._pulso_ui_focus(1));
  const syncTimer=setInterval(()=>editor.FS.syncfs(false,error=>{if(error)report(error);}),5000);
- return {editor,update,midi,dispose(){disposed=true;abort.abort();clearInterval(syncTimer);clearTimeout(snapshotTimer);cancelAnimationFrame(frame);editor._pulso_ui_focus(0);editor._pulso_ui_destroy();editor.FS.syncfs(false,error=>{if(error)report(error);});stage?.dispose();}};
+ return {editor,logicalWidth:width,update,midi,dispose(){disposed=true;abort.abort();clearInterval(syncTimer);clearTimeout(snapshotTimer);cancelAnimationFrame(frame);editor._pulso_ui_focus(0);editor._pulso_ui_destroy();editor.FS.syncfs(false,error=>{if(error)report(error);});stage?.dispose();}};
 }
