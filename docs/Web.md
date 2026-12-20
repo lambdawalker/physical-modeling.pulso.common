@@ -22,7 +22,7 @@ uv run -m http.server --directory dist/web/Foundry 8000
 
 Replace Foundry with the product name. Open `http://localhost:8000/index.html`
 and press **Start instrument**. HTTP(S) is required. Serve `.js` as JavaScript
-and `.wasm` as `application/wasm`. No cross-origin isolation headers are needed.
+and `.wasm` as `application/wasm`; serve `.css` as `text/css`. No cross-origin isolation headers are needed.
 
 Use `?view=native` or `?view=html` for a direct comparison link. The View menu
 switches without restarting audio or applying defaults. Save/load JSON presets
@@ -40,7 +40,8 @@ The portable software renderer still costs CPU, so a slow phone can have a
 sluggish native view even though audio no longer runs on the rendering thread.
 
 - Click the piano or a visible surface. Use the typing shortcuts printed on
-  the keys; focus the canvas first. Numeric readouts accept typed values.
+  the keys while hovering the canvas. Numeric readouts accept typed values.
+  Shift-drag the inner knob to adjust its outer variation ring.
 - Camera navigation uses the native editor's controls. Native 3D off retains
   its flat view. Pointer coordinates scale into the same logical canvas.
 - The native Library stores kits under `/home/web` in origin-local IndexedDB.
@@ -54,7 +55,10 @@ sluggish native view even though audio no longer runs on the rendering thread.
 The alternate view uses concentric HTML knobs: amber center for the base value,
 teal outer ring for variation, with independently editable readouts. Drag either
 vertically, use arrow keys/Home/End, or type a value (Enter commits; Escape
-cancels). Right-click resets the base to its default or variation to zero.
+cancels). Shift-dragging the inner knob adjusts variation; the target stays
+latched until release, even if Shift is released first. This also works in the
+native VST and standalone editors. The compact CC strip sits above the arcs;
+base and variation readouts share a line below. Right-click resets the base to its default or variation to zero.
 Parameter pairs come from the native Controls.hpp mappings at build time;
 searching either member finds the pair once. Unpaired parameters retain single
 knobs. Each assignable value and variation has its own clickable **CC --** or
@@ -68,10 +72,17 @@ the saved value.
 
 Portrait phones use two columns, four cards per page, a compact foldable 3D
 stage and a bottom piano with octave buttons. Camera controls open from the
-stage's Camera menu. MIDI, preset files, WAV import, full screen and rendering
+stage's Camera menu. Preset files, WAV import, full screen and rendering
 metrics live under **More**. The piano hides while editing a numeric field so
 it does not compete with the phone keyboard. Desktop retains 12 cards per page.
 Rotating or resizing the screen updates the bank without recreating audio.
+
+The HTML piano uses the native instrument's pitches, stroke symbols, computer
+shortcuts, phrase keys and instrument colors. Dim keys are unassigned; **+**
+adds a part only where the native editor supports it. Swipe to scroll without
+sounding keys. Hover the piano or 3D scene to play with the computer keyboard;
+text, value and CC editing take priority. Leaving the play area releases held
+computer keys. Keyboard navigation can also focus either play area.
 
 The view also provides searchable
 parameter groups, a touch piano and camera buttons. It fits narrow screens.
@@ -96,7 +107,11 @@ GPU time, end-to-end audio latency or a device benchmark.
 
 ## Shared audio and files
 
-**Connect MIDI** requires browser support, HTTPS/localhost and permission.
+The visible **Connect MIDI** control requires browser support, HTTPS/localhost
+and permission (no SysEx access is requested). Choose all inputs or one device;
+connections update when devices are plugged in or removed. **Disconnect MIDI**
+removes input listeners and releases notes. Permission denial and unsupported
+browsers leave the on-screen controls usable.
 **Stop sound** sends panic and pauses audio; **Resume audio** restarts it.
 Hidden pages pause audio and rendering; returning respects a manual pause.
 Window blur releases held notes. **Import WAV** sends a file up to 32 MiB to the
@@ -125,6 +140,10 @@ routing, desktop drag-and-drop and offline/PWA installation are not provided.
   input, collisions, factory reset, preset/view recall, and 320/390/430 px
   portrait layouts. `test-cc-midi.mjs` renders the actual Wasm engine using
   browser-assigned routes and checks both controllers change its sound.
+- `test-performance.cjs`: native and HTML Shift-drag, hover shortcuts and edit
+  priority, key-repeat/release, native piano labels, touch scrolling and MIDI
+  input selection/disconnection/permission errors. It runs the actual UI/DSP
+  with simulated MIDI ports; it does not certify USB hardware or Android.
 - `test.cjs`: real WAM audio, independent instances and state recall.
 - `test-engine.mjs`: compiled DSP, state and sample-timed MIDI; `compare.py`
   compares the same bridge compiled natively.

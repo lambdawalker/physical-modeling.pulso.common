@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: MIT
+import {performanceKeys} from './performance-keys.js';
 import createEditor from './editor.js';
 import {createStage} from './webgl-stage.js';
-export async function mountNativeEditor(plugin,canvas,{report=console.error,onFileRequest=()=>{},sceneOnly=false,onSnapshot=()=>{},onFrame=()=>{}}={}){
+export async function mountNativeEditor(plugin,canvas,{report=console.error,onFileRequest=()=>{},sceneOnly=false,onSnapshot=()=>{},onFrame=()=>{},onMidi=()=>{}}={}){
  const node=plugin.audioNode,context=plugin.audioContext;
  const abort=new AbortController();const on=(target,event,fn,options={})=>target.addEventListener(event,fn,{...options,signal:abort.signal});
- const midi=(s,k,v)=>node.scheduleEvents({type:'wam-midi',time:context.currentTime+.005,data:{bytes:[s,k,v]}});
+ const midi=(s,k,v)=>{node.scheduleEvents({type:'wam-midi',time:context.currentTime+.005,data:{bytes:[s,k,v]}});onMidi(s,k,v);};
+ let pianoKeys=[];
  const editor=await createEditor({
   onParameter:(id,value)=>node.setParameterValues({[id]:{id:String(id),value,normalized:false}}).catch(report),
+  onPiano:(index,midi,shortcut,part,color,flags,stroke)=>{pianoKeys[index]={index,midi,shortcut:shortcut?String.fromCharCode(shortcut):'',part,color,flags,stroke};},
   onMidi:midi,onState:(key,value)=>node.editorRequest('state',{key,value}).catch(report),onFileRequest,
   onStatus:report,
   preRun:[module=>{module.ENV.HOME='/home/web';module.FS.mkdirTree('/home/web');module.FS.mount(module.FS.filesystems.IDBFS,{},'/home/web');module.addRunDependency('library');module.FS.syncfs(true,error=>{if(error)report(error);module.removeRunDependency('library');});}],
@@ -44,17 +47,15 @@ export async function mountNativeEditor(plugin,canvas,{report=console.error,onFi
   if(sceneOnly)return [(editor._pulso_ui_scene_x()+u*editor._pulso_ui_scene_width())*width/1120,(editor._pulso_ui_scene_y()+v*editor._pulso_ui_scene_height())*height/800];
   return [u*width,v*height];};
  let pointer=null;
- on(canvas,'pointerdown',e=>{if(pointer!==null)return;e.preventDefault();pointer=e.pointerId;canvas.setPointerCapture(pointer);canvas.focus();editor._pulso_ui_mouse(...point(e),[1,3,2][e.button]||1,1,mods(e));});
+ on(canvas,'pointerdown',e=>{if(pointer!==null)return;e.preventDefault();pointer=e.pointerId;canvas.setPointerCapture(pointer);canvas.focus({preventScroll:true});editor._pulso_ui_mouse(...point(e),[1,3,2][e.button]||1,1,mods(e));});
  on(canvas,'pointermove',e=>{if(pointer!==null&&pointer!==e.pointerId)return;editor._pulso_ui_motion(...point(e),mods(e));});
  on(canvas,'pointerup',e=>{if(pointer!==e.pointerId)return;editor._pulso_ui_mouse(...point(e),[1,3,2][e.button]||1,0,mods(e));pointer=null;});
  for(const event of ['pointercancel','lostpointercapture'])on(canvas,event,()=>{if(pointer!==null){pointer=null;editor._pulso_ui_focus(0);}});
  on(canvas,'wheel',e=>{e.preventDefault();editor._pulso_ui_scroll(...point(e),-e.deltaX/100,-e.deltaY/100,mods(e));},{passive:false});
  on(canvas,'contextmenu',e=>e.preventDefault());
- const keys={Backspace:8,Tab:9,Enter:13,Escape:27,Delete:127,Home:0xe034,ArrowLeft:0xe035,ArrowUp:0xe036,ArrowRight:0xe037,ArrowDown:0xe038};
- const key=e=>keys[e.key]??(e.key.length===1?e.key.toLowerCase().codePointAt(0):0);
- for(const type of ['keydown','keyup'])on(canvas,type,e=>{if(e.repeat||!key(e))return;e.preventDefault();editor._pulso_ui_key(key(e),Number(type==='keydown'),mods(e));});
- on(canvas,'blur',()=>editor._pulso_ui_focus(0));
+ const typing=performanceKeys({send:(key,press,mod)=>editor._pulso_ui_key(key,press,mod),blur:()=>editor._pulso_ui_focus(0)});typing.add(canvas);
+ on(canvas,'blur',()=>{typing.release();editor._pulso_ui_focus(0);});
  on(canvas,'focus',()=>editor._pulso_ui_focus(1));
  const syncTimer=setInterval(()=>editor.FS.syncfs(false,error=>{if(error)report(error);}),5000);
- return {editor,logicalWidth:width,update,midi,dispose(){disposed=true;abort.abort();clearInterval(syncTimer);clearTimeout(snapshotTimer);cancelAnimationFrame(frame);editor._pulso_ui_focus(0);editor._pulso_ui_destroy();editor.FS.syncfs(false,error=>{if(error)report(error);});stage?.dispose();}};
+ return {editor,logicalWidth:width,update,midi,addKeyboardArea:typing.add,releaseKeyboard:typing.release,piano(){pianoKeys=[];editor._pulso_ui_piano();return pianoKeys;},selectPiano:index=>!!editor._pulso_ui_piano_select(index),dispose(){typing.dispose();disposed=true;abort.abort();clearInterval(syncTimer);clearTimeout(snapshotTimer);cancelAnimationFrame(frame);editor._pulso_ui_focus(0);editor._pulso_ui_destroy();editor.FS.syncfs(false,error=>{if(error)report(error);});stage?.dispose();}};
 }

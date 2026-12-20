@@ -141,16 +141,25 @@ struct Turn {
     }
 };
 
+// Mouse-event scope only: choose a ring once, then keep the captured target.
+inline thread_local bool shiftDialDrag=false;
+struct DialModifiers {
+    bool previous=shiftDialDrag;
+    explicit DialModifiers(bool shift){shiftDialDrag=shift;}
+    ~DialModifiers(){shiftDialDrag=previous;}
+    DialModifiers(const DialModifiers&)=delete;
+};
+
 struct Dial {
     Rect knob,value,cc;
     // 0 = single, 1 = inner value, 2 = outer variation. The hit regions
     // share a center but never overlap. Drag capture stays with the ring.
     int ring=0;
-    constexpr bool contains(int x,int y)const{
+    bool contains(int x,int y)const{
         if(value.contains(x,y)||cc.contains(x,y))return true;
         if(!knob.contains(x,y))return false;
         int dx=x-knob.cx(),dy=y-knob.cy(),r=knob.w/2-9;
-        return !ring || (dx*dx+dy*dy<=r*r)==(ring==1);
+        return !ring || (shiftDialDrag ? ring==2 : (dx*dx+dy*dy<=r*r)==(ring==1));
     }
     bool start(Entry& input,int id,int x,int y,Scale scale={})const{
         if(cc.contains(x,y))input.begin(id,Entry::Controller);

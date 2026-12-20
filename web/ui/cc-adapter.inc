@@ -41,3 +41,4 @@ void browserAssignCC(unsigned i,int cc) override {
 #endif
     repaint();
 }
+#include "piano-adapter.inc"
