@@ -70,12 +70,26 @@ Chispa, Semilla and Surco retain their native distinction between transient MIDI
 overrides and saved knob values; a CC can affect the sound without rewriting
 the saved value.
 
-Portrait phones use two columns, four cards per page, a compact foldable 3D
+The default layout on portrait phones uses two columns, four cards per page, a compact foldable 3D
 stage and a bottom piano with octave buttons. Camera controls open from the
 stage's Camera menu. Preset files, WAV import, full screen and rendering
 metrics live under **More**. The piano hides while editing a numeric field so
 it does not compete with the phone keyboard. Desktop retains 12 cards per page.
 Rotating or resizing the screen updates the bank without recreating audio.
+
+Foundry supplies its own responsive layout: a profile selector and bell strip,
+resizable stage and controls in landscape, and stacked sections in portrait.
+Collapsing 3D expands the controls; in portrait it also hides the adjacent
+performance dock. The piano remains available. Hidden or offscreen WebGL scenes
+pause drawing while MIDI, parameter updates and audio continue.
+
+Products can provide `web/product-editor.js` (a default mount function) and
+`web/product-*.css`/`.js` assets. The builder copies those assets and supplies a
+null mount for products using the default editor. Product browser adapters can
+override `browserLayout` and `browserAction` to expose native profile, selection
+and audition behavior through the shared bridge. Keep instrument parameter
+policy in the product and reuse the shared knob, CC, piano and native scene
+modules. A product's optional `web/test-layout.cjs` runs in the browser CI job.
 
 The HTML piano uses the native instrument's pitches, stroke symbols, computer
 shortcuts, phrase keys and instrument colors. Dim keys are unassigned; **+**

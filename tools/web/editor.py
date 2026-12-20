@@ -36,6 +36,12 @@ def build_editor(root,product,out):
             '-o',str(out/'editor.js')],check=True)
     shutil.copy2(COMMON/'web/editor.html',out/'index.html')
     shutil.copy2(COMMON/'web/editor.css',out/'editor.css')
+    # Product layouts reuse shared widgets while keeping parameter policy and
+    # branding in the instrument repository. Other products keep the default UI.
+    (out/'product-editor.js').write_text('export default null;\n')
+    for asset in (root/'web').glob('product-*'):
+        if asset.suffix in ('.js','.css'):
+            shutil.copy2(asset,out/asset.name)
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)

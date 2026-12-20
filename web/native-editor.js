@@ -2,7 +2,7 @@
 import {performanceKeys} from './performance-keys.js';
 import createEditor from './editor.js';
 import {createStage} from './webgl-stage.js';
-export async function mountNativeEditor(plugin,canvas,{report=console.error,onFileRequest=()=>{},sceneOnly=false,onSnapshot=()=>{},onFrame=()=>{},onMidi=()=>{}}={}){
+export async function mountNativeEditor(plugin,canvas,{report=console.error,onFileRequest=()=>{},sceneOnly=false,onSnapshot=()=>{},onFrame=()=>{},onMidi=()=>{},onLayout=()=>{}}={}){
  const node=plugin.audioNode,context=plugin.audioContext;
  const abort=new AbortController();const on=(target,event,fn,options={})=>target.addEventListener(event,fn,{...options,signal:abort.signal});
  const midi=(s,k,v)=>{node.scheduleEvents({type:'wam-midi',time:context.currentTime+.005,data:{bytes:[s,k,v]}});onMidi(s,k,v);};
@@ -11,12 +11,14 @@ export async function mountNativeEditor(plugin,canvas,{report=console.error,onFi
   onParameter:(id,value)=>node.setParameterValues({[id]:{id:String(id),value,normalized:false}}).catch(report),
   onPiano:(index,midi,shortcut,part,color,flags,stroke)=>{pianoKeys[index]={index,midi,shortcut:shortcut?String.fromCharCode(shortcut):'',part,color,flags,stroke};},
   onMidi:midi,onState:(key,value)=>node.editorRequest('state',{key,value}).catch(report),onFileRequest,
-  onStatus:report,
+  onStatus:report,onLayout,
   preRun:[module=>{module.ENV.HOME='/home/web';module.FS.mkdirTree('/home/web');module.FS.mount(module.FS.filesystems.IDBFS,{},'/home/web');module.addRunDependency('library');module.FS.syncfs(true,error=>{if(error)report(error);module.removeRunDependency('library');});}],
  });
  const width=matchMedia('(max-width:700px)').matches?840:1120,height=width*5/7;
  canvas.width=width;canvas.height=height;editor._pulso_ui_scene_mode(Number(sceneOnly));editor._pulso_ui_init(width,height,context.sampleRate);
- let disposed=false,lastValues,frame=0,lastFrame=0,revision=-1,image;
+ let disposed=false,sceneVisible=true,sceneInView=true,lastValues,frame=0,lastFrame=0,revision=-1,image;
+ const visibility=sceneOnly?new IntersectionObserver(entries=>{sceneInView=entries[0].isIntersecting;}):null;
+ visibility?.observe(canvas);
  const graphics=sceneOnly?null:canvas.getContext('2d',{alpha:false});
  const stage=sceneOnly?createStage(canvas,report):null;
  const update=async()=>{
@@ -32,7 +34,7 @@ export async function mountNativeEditor(plugin,canvas,{report=console.error,onFi
  const render=now=>{
   if(disposed)return;frame=requestAnimationFrame(render);
   if(document.hidden||now-lastFrame<33)return;
-  lastFrame=now;const began=performance.now();
+  lastFrame=now;if(sceneOnly&&(!sceneVisible||!sceneInView)){editor._pulso_ui_idle();return;}const began=performance.now();
   const next=editor._pulso_ui_frame();
   if(sceneOnly){stage?.draw(editor);onFrame(performance.now()-began,stage?.api||'No GPU');return;}
   if(next===revision)return;revision=next;
@@ -57,5 +59,5 @@ export async function mountNativeEditor(plugin,canvas,{report=console.error,onFi
  on(canvas,'blur',()=>{typing.release();editor._pulso_ui_focus(0);});
  on(canvas,'focus',()=>editor._pulso_ui_focus(1));
  const syncTimer=setInterval(()=>editor.FS.syncfs(false,error=>{if(error)report(error);}),5000);
- return {editor,logicalWidth:width,update,midi,addKeyboardArea:typing.add,releaseKeyboard:typing.release,piano(){pianoKeys=[];editor._pulso_ui_piano();return pianoKeys;},selectPiano:index=>!!editor._pulso_ui_piano_select(index),dispose(){typing.dispose();disposed=true;abort.abort();clearInterval(syncTimer);clearTimeout(snapshotTimer);cancelAnimationFrame(frame);editor._pulso_ui_focus(0);editor._pulso_ui_destroy();editor.FS.syncfs(false,error=>{if(error)report(error);});stage?.dispose();}};
+ return {editor,logicalWidth:width,update,midi,setSceneVisible(visible){sceneVisible=visible;typing.release();editor._pulso_ui_focus(0);if(visible)editor._pulso_ui_scene_mode(Number(sceneOnly));},addKeyboardArea:typing.add,releaseKeyboard:typing.release,piano(){pianoKeys=[];editor._pulso_ui_piano();return pianoKeys;},selectPiano:index=>!!editor._pulso_ui_piano_select(index),dispose(){visibility?.disconnect();typing.dispose();disposed=true;abort.abort();clearInterval(syncTimer);clearTimeout(snapshotTimer);cancelAnimationFrame(frame);editor._pulso_ui_focus(0);editor._pulso_ui_destroy();editor.FS.syncfs(false,error=>{if(error)report(error);});stage?.dispose();}};
 }

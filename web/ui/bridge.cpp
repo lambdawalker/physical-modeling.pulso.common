@@ -3,6 +3,9 @@
 #include <memory>
 static std::unique_ptr<DISTRHO::UI> editor;
 extern "C" {
+EMSCRIPTEN_KEEPALIVE void pulso_ui_layout(int catalog){if(editor)editor->browserLayout(catalog);}
+EMSCRIPTEN_KEEPALIVE void pulso_ui_action(int action,float value,float other){if(editor)editor->browserAction(action,value,other);}
+EMSCRIPTEN_KEEPALIVE void pulso_ui_idle(){if(editor)editor->uiIdle();}
 EMSCRIPTEN_KEEPALIVE void pulso_ui_piano(){if(editor)editor->browserPiano();}
 EMSCRIPTEN_KEEPALIVE int pulso_ui_piano_select(unsigned note){return editor&&editor->browserPianoSelect(note);}
 EMSCRIPTEN_KEEPALIVE int pulso_ui_cc(unsigned id){return editor?editor->browserCC(id):-2;}

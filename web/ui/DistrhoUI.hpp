@@ -59,6 +59,8 @@ public:
     virtual void browserAssignCC(unsigned,int){}
     virtual void browserPiano(){}
     virtual bool browserPianoSelect(unsigned){return false;}
+    virtual void browserLayout(bool){}
+    virtual void browserAction(int,float,float){}
     unsigned getWidth()const{return pulso_ui::width;}
     unsigned getHeight()const{return pulso_ui::height;}
     double getSampleRate()const{return pulso_ui::rate;}
