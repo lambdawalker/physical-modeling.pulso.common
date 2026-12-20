@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: MIT
+import createEditor from './editor.js';
+import {createStage} from './webgl-stage.js';
+export async function mountNativeEditor(plugin,canvas,{report=console.error,onFileRequest=()=>{},sceneOnly=false,onSnapshot=()=>{},onFrame=()=>{}}={}){
+ const node=plugin.audioNode,context=plugin.audioContext;
+ const abort=new AbortController();const on=(target,event,fn,options={})=>target.addEventListener(event,fn,{...options,signal:abort.signal});
+ const midi=(s,k,v)=>node.scheduleEvents({type:'wam-midi',time:context.currentTime+.005,data:{bytes:[s,k,v]}});
+ const editor=await createEditor({
+  onParameter:(id,value)=>node.setParameterValues({[id]:{id:String(id),value,normalized:false}}).catch(report),
+  onMidi:midi,onState:(key,value)=>node.editorRequest('state',{key,value}).catch(report),onFileRequest,
+  onStatus:report,
+  preRun:[module=>{module.ENV.HOME='/home/web';module.FS.mkdirTree('/home/web');module.FS.mount(module.FS.filesystems.IDBFS,{},'/home/web');module.addRunDependency('library');module.FS.syncfs(true,error=>{if(error)report(error);module.removeRunDependency('library');});}],
+ });
+ const width=matchMedia('(max-width:700px)').matches?840:1120,height=width*5/7;
+ canvas.width=width;canvas.height=height;editor._pulso_ui_scene_mode(Number(sceneOnly));editor._pulso_ui_init(width,height,context.sampleRate);
+ let disposed=false,lastValues,frame=0,lastFrame=0,revision=-1,image;
+ const graphics=sceneOnly?null:canvas.getContext('2d',{alpha:false});
+ const stage=sceneOnly?createStage(canvas,report):null;
+ const update=async()=>{
+  try{const values=await node.editorRequest('snapshot');if(disposed)return;
+   for(let i=0;i<values.length;i++)if(!lastValues||values[i]!==lastValues[i])editor._pulso_ui_parameter(i,values[i]);
+   lastValues=values;onSnapshot(values);
+  }catch(error){if(!disposed)report(error);}
+ };
+ await update();
+ let snapshotTimer;
+ const poll=async()=>{if(disposed)return;if(!document.hidden)await update();if(!disposed)snapshotTimer=setTimeout(poll,100);};
+ snapshotTimer=setTimeout(poll,100);
+ const render=now=>{
+  if(disposed)return;frame=requestAnimationFrame(render);
+  if(document.hidden||now-lastFrame<33)return;
+  lastFrame=now;const began=performance.now();
+  const next=editor._pulso_ui_frame();
+  if(sceneOnly){stage?.draw(editor);onFrame(performance.now()-began,stage?.api||'No GPU');return;}
+  if(next===revision)return;revision=next;
+  const w=editor._pulso_ui_width(),h=editor._pulso_ui_height();if(!w||!h)return;
+  if(!image||image.width!==w||image.height!==h)image=new ImageData(w,h);
+  const ptr=editor._pulso_ui_pixels();image.data.set(editor.HEAPU8.subarray(ptr,ptr+w*h*4));
+  graphics.putImageData(image,(width-w)/2,(height-h)/2);onFrame(performance.now()-began,'Native canvas');
+ };
+ frame=requestAnimationFrame(render);
+ const mods=e=>(e.shiftKey?1:0)|(e.ctrlKey?2:0)|(e.altKey?4:0)|(e.metaKey?8:0);
+ const point=e=>{const rect=canvas.getBoundingClientRect(),u=(e.clientX-rect.left)/rect.width,v=(e.clientY-rect.top)/rect.height;
+  if(sceneOnly)return [(editor._pulso_ui_scene_x()+u*editor._pulso_ui_scene_width())*width/1120,(editor._pulso_ui_scene_y()+v*editor._pulso_ui_scene_height())*height/800];
+  return [u*width,v*height];};
+ let pointer=null;
+ on(canvas,'pointerdown',e=>{if(pointer!==null)return;e.preventDefault();pointer=e.pointerId;canvas.setPointerCapture(pointer);canvas.focus();editor._pulso_ui_mouse(...point(e),[1,3,2][e.button]||1,1,mods(e));});
+ on(canvas,'pointermove',e=>{if(pointer!==null&&pointer!==e.pointerId)return;editor._pulso_ui_motion(...point(e),mods(e));});
+ on(canvas,'pointerup',e=>{if(pointer!==e.pointerId)return;editor._pulso_ui_mouse(...point(e),[1,3,2][e.button]||1,0,mods(e));pointer=null;});
+ for(const event of ['pointercancel','lostpointercapture'])on(canvas,event,()=>{if(pointer!==null){pointer=null;editor._pulso_ui_focus(0);}});
+ on(canvas,'wheel',e=>{e.preventDefault();editor._pulso_ui_scroll(...point(e),-e.deltaX/100,-e.deltaY/100,mods(e));},{passive:false});
+ on(canvas,'contextmenu',e=>e.preventDefault());
+ const keys={Backspace:8,Tab:9,Enter:13,Escape:27,Delete:127,Home:0xe034,ArrowLeft:0xe035,ArrowUp:0xe036,ArrowRight:0xe037,ArrowDown:0xe038};
+ const key=e=>keys[e.key]??(e.key.length===1?e.key.toLowerCase().codePointAt(0):0);
+ for(const type of ['keydown','keyup'])on(canvas,type,e=>{if(e.repeat||!key(e))return;e.preventDefault();editor._pulso_ui_key(key(e),Number(type==='keydown'),mods(e));});
+ on(canvas,'blur',()=>editor._pulso_ui_focus(0));
+ on(canvas,'focus',()=>editor._pulso_ui_focus(1));
+ const syncTimer=setInterval(()=>editor.FS.syncfs(false,error=>{if(error)report(error);}),5000);
+ return {editor,update,midi,dispose(){disposed=true;abort.abort();clearInterval(syncTimer);clearTimeout(snapshotTimer);cancelAnimationFrame(frame);editor._pulso_ui_focus(0);editor._pulso_ui_destroy();editor.FS.syncfs(false,error=>{if(error)report(error);});stage?.dispose();}};
+}

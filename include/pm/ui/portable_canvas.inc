@@ -4,6 +4,7 @@
 // Include after the product's Panel, mesh aliases, fonts and stb_truetype.
 // Rack editors populate the pose here. Hand drums prepare it before paint().
 #include "software_surface.inc"
+#include "web_scene.hpp"
 template<bool PreparePose>
 struct PulsoSoftwareCanvas final : ui::Painter, pm::ui::SoftwareSurface {
     Buffer<uint32_t> under,backdrop;
@@ -82,6 +83,10 @@ struct PulsoSoftwareCanvas final : ui::Painter, pm::ui::SoftwareSurface {
         }
     }
     void paint(Canvas canvas,Workshop& wk,Pose& pose,int active,bool threeD){
+        if(pm::ui::browser::sceneOnly){
+            if constexpr(PreparePose)wk.scene(pose);
+            mesh.build(pose);pm::ui::browser::capture(mesh,ui::stage);return;
+        }
         if(screen.data.empty()||density!=canvas.scale())resize(canvas.scale());
         wk.background(*this,active,threeD);
         if(threeD&&!wk.picking){

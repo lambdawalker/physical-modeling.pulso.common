@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include "web_scene.hpp"
 #include <cmath>
 #include <cstddef>
 #include <cstdint>

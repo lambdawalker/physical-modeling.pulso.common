@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Exercise the real native editor, SDL events, Wasm DSP and browser audio.
+// Exercise the real native and HTML editors, Wasm DSP and browser audio.
 const {chromium}=require('playwright');
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(process.argv[2]);
@@ -11,22 +11,18 @@ const server=http.createServer((req,res)=>{
 });
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
- const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']});
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:['--no-sandbox','--autoplay-policy=no-user-gesture-required','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  try{
   const page=await browser.newPage({viewport:{width:1280,height:1100}}),errors=[];
   page.on('pageerror',error=>errors.push(error.message));
-  await page.addInitScript(()=>{
-   window.audioProbe={peak:0,frames:0,finite:true};
+  await page.addInitScript(({webgl1})=>{
+   if(webgl1){const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl2'?null:get.call(this,type,...args);};}
+   window.audioProbe={peak:0,frames:0,finite:true,script:0,worklet:0};
    const original=AudioContext.prototype.createScriptProcessor;
-   AudioContext.prototype.createScriptProcessor=function(...args){
-    const node=original.apply(this,args);let handler;
-    Object.defineProperty(node,'onaudioprocess',{set(fn){
-     if(handler)node.removeEventListener('audioprocess',handler);
-     handler=event=>{fn(event);const data=event.outputBuffer.getChannelData(0);window.audioProbe.frames+=data.length;for(const value of data){window.audioProbe.finite&&=Number.isFinite(value);window.audioProbe.peak=Math.max(window.audioProbe.peak,Math.abs(value));}};
-     node.addEventListener('audioprocess',handler);
-    }});return node;
-   };
-  });
+   AudioContext.prototype.createScriptProcessor=function(...args){window.audioProbe.script++;return original.apply(this,args);};
+   const Node=AudioWorkletNode;
+   window.AudioWorkletNode=class extends Node{constructor(...args){super(...args);window.testNode=this;window.audioProbe.worklet++;const meter=args[0].createAnalyser();this.connect(meter);const samples=new Float32Array(meter.fftSize);setInterval(()=>{meter.getFloatTimeDomainData(samples);window.audioProbe.frames+=samples.length;for(const value of samples){window.audioProbe.finite&&=Number.isFinite(value);window.audioProbe.peak=Math.max(window.audioProbe.peak,Math.abs(value));}},10);}};
+  },{webgl1:!!process.env.WEBGL1});
   await page.goto(`http://127.0.0.1:${server.address().port}/index.html`);
   await page.locator('#start').click();
   await page.waitForFunction(()=>document.querySelector('#status').textContent==='Ready',null,{timeout:60000});
@@ -56,11 +52,38 @@ const server=http.createServer((req,res)=>{
    if(await page.evaluate(()=>window.audioProbe.peak>1e-6)){surfaceAudio=true;break;}
   }
   assert(surfaceAudio,'Picking a visible model surface must produce audio');
-  // Include the asynchronous storage checkpoint, not just initial loading.
-  await page.waitForTimeout(5200);
+  // Changing the presentation must preserve the same audio node and values.
+  const beforeState=await page.evaluate(async()=>{window.originalNode=window.testNode;return window.testNode.getParameterValues(false);});
+  await page.selectOption('#view','html');
+  await page.waitForFunction(()=>document.querySelector('#status').textContent==='Ready');
+  await page.locator('.knob input').first().waitFor();
+  assert(await page.evaluate(()=>window.originalNode===window.testNode),'Switching views must not restart audio');
+  assert.deepEqual(await page.evaluate(()=>window.testNode.getParameterValues(false)),beforeState);
+  await page.waitForFunction(()=>document.querySelector('#metrics').textContent.includes('WebGL'),null,{timeout:15000});
+  if(process.env.SCREENSHOT)await page.screenshot({path:process.env.SCREENSHOT,fullPage:true});
+  const stageBounds=await page.locator('canvas').boundingBox();let htmlSurface=false;
+  for(const [u,v]of [[.35,.4],[.65,.4],[.5,.5],[.25,.5],[.75,.5],[.5,.3],[.25,.3],[.75,.3],[.5,.7]]){
+   await page.evaluate(()=>{for(let channel=0;channel<16;channel++)window.testNode.scheduleEvents({type:'wam-midi',time:0,data:{bytes:[0xb0|channel,120,0]}});});
+   await page.waitForTimeout(150);await page.evaluate(()=>window.audioProbe.peak=0);
+   await page.mouse.click(stageBounds.x+stageBounds.width*u,stageBounds.y+stageBounds.height*v);await page.waitForTimeout(100);
+   if(await page.evaluate(()=>window.audioProbe.peak>1e-6)){htmlSurface=true;break;}
+  }
+  assert(htmlSurface,'WebGL surface coordinates must reach the native picker and audio engine');
+  const value=page.locator('.knob input').first();const id=await value.getAttribute('data-parameter');
+  const minimum=await value.getAttribute('min');await value.fill(minimum);await value.press('Enter');
+  await page.waitForFunction(async({id,minimum})=>(await window.testNode.getParameterValues(false,id))[id].value===Number(minimum),{id,minimum});
+  await page.evaluate(()=>window.audioProbe.peak=0);await page.locator('.piano button').first().click();
+  await page.waitForFunction(()=>window.audioProbe.peak>1e-6);
   await page.setViewportSize({width:390,height:844});
   const mobile=await page.evaluate(()=>({screen:document.documentElement.scrollWidth,view:innerWidth,canvas:document.querySelector('canvas').getBoundingClientRect().width}));
-  assert(mobile.screen<=mobile.view+1,'The editor must scroll inside its viewport');assert(mobile.canvas>=840);
-  assert.deepEqual(errors,[]);console.log(JSON.stringify({product:await page.locator('h1').textContent(),...probe,pixels,mobile}));
+  assert(mobile.screen<=mobile.view+1,'The HTML editor must fit a mobile screen');assert(mobile.canvas<=390);
+  // GPU failure must leave DOM playing and parameter controls operational.
+  await page.evaluate(()=>(document.querySelector('canvas').getContext('webgl2')||document.querySelector('canvas').getContext('webgl')).getExtension('WEBGL_lose_context').loseContext());
+  await page.waitForTimeout(150);await page.evaluate(()=>window.audioProbe.peak=0);await page.locator('.piano button').first().click();
+  await page.waitForFunction(()=>window.audioProbe.peak>1e-6);
+  await page.selectOption('#view','native');await page.waitForFunction(()=>document.querySelector('#status').textContent==='Ready');
+  assert.equal((await page.evaluate(id=>window.testNode.getParameterValues(false,id),id))[id].value,Number(minimum));
+  assert.equal(await page.evaluate(()=>window.audioProbe.script),0);assert.equal(await page.evaluate(()=>window.audioProbe.worklet),1);
+  assert.deepEqual(errors,[]);console.log(JSON.stringify({product:await page.locator('h1').textContent(),...probe,pixels,mobile,sharedAudio:true,webglFallback:true}));
  }finally{await browser.close();server.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;server.close();});

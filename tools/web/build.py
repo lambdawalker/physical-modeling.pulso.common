@@ -13,7 +13,7 @@ import subprocess
 from editor import build_editor
 
 COMMON = Path(__file__).resolve().parents[2]
-EXPORTS = ['init','destroy','count','name','symbol','unit','flags','min','max','get','set','midi','transport','output','render']
+EXPORTS = ['init','destroy','count','name','symbol','unit','flags','min','max','get','set','midi','transport','output','render','state','snapshot']
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
@@ -32,10 +32,10 @@ def main():
         '-I'+str(source/'vendor/pulso/common/include'),str(source/(a.product+'.cpp')),
         str(COMMON/'web/bridge.cpp'),'-o',str(out/'engine.js'),
         '-sMODULARIZE=1','-sEXPORT_ES6=1','-sEXPORT_NAME=createPulsoEngine',
-        '-sENVIRONMENT=web,worker','-sWASM_ASYNC_COMPILATION=1','-sFILESYSTEM=0',
+        '-sENVIRONMENT=web,worker','-sWASM_ASYNC_COMPILATION=1','-sFILESYSTEM=1',
         '-sINITIAL_MEMORY=67108864','-sALLOW_MEMORY_GROWTH=0','-sSTACK_SIZE=1048576',
         '-sEXPORTED_FUNCTIONS='+json.dumps(['_pulso_'+x for x in EXPORTS]),
-        '-sEXPORTED_RUNTIME_METHODS=["UTF8ToString","HEAPF32"]'],check=True)
+        '-sEXPORTED_RUNTIME_METHODS=["UTF8ToString","HEAPF32","FS","ccall"]'],check=True)
     for f in (COMMON/'web').glob('*.js'):
         shutil.copy2(f,out/f.name)
     shutil.copy2(COMMON/'web/index.html',out/'wam.html')
