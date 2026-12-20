@@ -35,6 +35,7 @@ def build_editor(root,product,out):
             '-sEXPORTED_RUNTIME_METHODS=["FS","ENV","HEAPU8","addRunDependency","removeRunDependency"]',
             '-o',str(out/'editor.js')],check=True)
     shutil.copy2(COMMON/'web/editor.html',out/'index.html')
+    shutil.copy2(COMMON/'web/editor.css',out/'editor.css')
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
