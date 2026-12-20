@@ -17,6 +17,12 @@ def build_editor(root,product,out):
     source=root/'Source'
     with tempfile.TemporaryDirectory(prefix='pulso-ui-') as directory:
         temp=Path(directory)
+        metadata=temp/'knob-metadata'
+        subprocess.run([os.environ.get('HOST_CXX','c++'),'-std=c++20','-O0',
+            '-DPULSO_'+product.upper(),'-I'+str(source),
+            '-I'+str(source/'vendor/pulso/common/include'),
+            str(COMMON/'tools/web/knob-metadata.cpp'),'-o',str(metadata)],check=True)
+        (out/'knob-pairs.js').write_text(subprocess.check_output([str(metadata)],text=True))
         subprocess.run(['uv','run',str(COMMON/'tools/generate_includes.py'),str(root),
             '--out',str(temp/'standalone'),'--fonts-only'],check=True)
         subprocess.run([os.environ.get('EMXX','em++'),'-std=c++20','-O2','-fno-rtti',
