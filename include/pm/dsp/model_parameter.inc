@@ -21,7 +21,7 @@ control.name=label;control.symbol=symbol;control.unit=item.unit;
 control.ranges.min=item.low;control.ranges.def=item.initial;
 control.ranges.max=j==mdl::restSlot?float(mdl::parts(o.kind)):item.high;
 control.hints=kParameterIsAutomatable;
-if(!mdl::applies(o.kind,j)||((j==mdl::routing||j==mdl::independentOut)&&!o.multi))control.hints=kParameterIsHidden;
+if(!o.exposes(j)||((j==mdl::routing||j==mdl::independentOut)&&!o.multi))control.hints=kParameterIsHidden;
 if(mdl::toggle(j))control.hints|=kParameterIsBoolean;
 if(j==mdl::restSlot||j==mdl::mode)control.hints|=kParameterIsInteger;
 if(item.choices){

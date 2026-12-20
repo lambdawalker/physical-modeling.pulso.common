@@ -22,7 +22,7 @@
         };
         if(j<0||j>=8)return -1;
         int k=lists[sectionIndex][j];
-        if(k<0||!md::applies(options.kind,k))return -1;
+        if(k<0||!options.exposes(k))return -1;
         return k;
     }
     Dial modelDial(int j)const{
@@ -89,7 +89,7 @@
         const auto& v=options.v;
         for(int i=0;i<5;++i)g.button(tab(i),modelTabs[i],sectionIndex==i);
         auto toggle=[&](int n,int i,int j,int y){
-            if(md::applies(options.kind,j))g.button(cell(n,i,y),md::specs[j].label,v[j]!=0);
+            if(options.exposes(j))g.button(cell(n,i,y),md::specs[j].label,v[j]!=0);
         };
         auto label=[&](int y,const char* text){g.center({672,y,420,22},text,sand,tiny);};
         if(sectionIndex==0){
@@ -104,7 +104,7 @@
                 g.line(restArea.x,y,restArea.x+restArea.w,y,edge);
                 g.line(x,restArea.y,x,restArea.y+restArea.h,edge);
                 g.fill({x-5,y-5,10,10},v[md::damper]?teal:muted,5);
-                g.center({895,449,188,19},"DAMPER   /   DRAG X & Y",sand,tiny);
+                g.center({895,449,188,19},options.instrumentOwned?"AUXILIARY PAD   /   DRAG X & Y":"DAMPER   /   DRAG X & Y",sand,tiny);
                 char t[32];std::snprintf(t,sizeof t,"Pressure   %.0f%%",v[md::pressure]);
                 g.button({680,447,195,26},t,v[md::pressure]>0);
             }else{
@@ -112,7 +112,7 @@
             }
         }else if(sectionIndex==1){
             toggle(2,0,md::contact,155);
-            label(194,options.kind==md::grain?"EFFECTIVE GRAIN CONTACT":options.kind==md::ridge?"SCRAPER CONTACT":"IMPACT   /   EFFECTIVE CONTACT");
+            label(194,options.instrumentOwned?"Mallet properties are in the Mallet panel.":options.kind==md::grain?"EFFECTIVE GRAIN CONTACT":options.kind==md::ridge?"SCRAPER CONTACT":"IMPACT   /   EFFECTIVE CONTACT");
         }else if(sectionIndex==2){
             toggle(2,0,md::hands,155);toggle(2,1,md::alternate,155);
             toggle(2,0,md::human,190);toggle(2,1,md::profiles,190);
@@ -135,7 +135,7 @@
             toggle(2,0,md::polar,281);toggle(2,1,md::customIR,281);
             if(!standalone)g.button(cell(2,0,325),"Import WAV");
             else g.center(cell(2,0,325),"Drop WAV on window",sand,tiny);
-            char level[28];std::snprintf(level,sizeof level,"IR level   %.0f%%",v[md::irLevel]);
+            char level[28];std::snprintf(level,sizeof level,"%s   %.0f%%",options.instrumentOwned?"Room level":"IR level",options.instrumentOwned?values.global[fx::impulse]:v[md::irLevel]);
             g.button(cell(2,1,325),level);
             label(366,v[md::irReady]?"Measured IR ready   /   Enable Custom IR to hear it.":"Choose a mono or stereo PCM or float WAV.");
             label(400,"The B pickup is active when its pattern is set in Mics.");
@@ -159,7 +159,7 @@
         auto hit=[&](int n,int j,int top){return cell(n,j,top).contains(x,y);};
         auto& v=options.v;
         auto cycle=[&](int key,int delta=1){
-            if(!md::applies(options.kind,key))return;
+            if(!options.exposes(key))return;
             auto& s=md::specs[key];
             float max=key==md::restSlot?float(md::parts(options.kind)):s.high;
             float next=v[key]+delta;
@@ -207,7 +207,7 @@
             if(hit(2,0,281))cycle(md::polar);
             if(hit(2,1,281))cycle(md::customIR);
             if(!standalone&&hit(2,0,325))loadIR=true;
-            if(hit(2,1,325))slide(md::irLevel);
+            if(hit(2,1,325)){if(options.instrumentOwned){drag=global(fx::impulse);turn={y,values.global[fx::impulse]};low=0;high=100;}else slide(md::irLevel);}
         }else{
             if(hit(4,0,155))cycle(md::analyzer);
             if(hit(4,1,155))cycle(md::modes);

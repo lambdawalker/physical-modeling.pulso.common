@@ -154,14 +154,14 @@ public:
         return ok;
     }
     void reset(){buffers[reader].reset();wet=0;}
-    void begin(Options& o,double sr,bool bypassed){
+    void begin(Options& o,double sr,bool bypassed,double roomLevel=-1){
         if(middle.load(std::memory_order_acquire)&4){
             reader=middle.exchange(reader,std::memory_order_acq_rel)&3;reset();
         }
         auto& h=buffers[reader];
         o.v[irReady]=!h.parts.empty()&&h.rate==sr;
         enabled=o.v[irReady]&&o.enabled(customIR)&&!bypassed;
-        target=enabled?.01*o.v[irLevel]:0;
+        target=enabled?.01*(roomLevel>=0?std::clamp(roomLevel,0.,100.):o.v[irLevel]):0;
         if(!o.v[irReady])reset();
     }
     void add(double x,double& l,double& r){

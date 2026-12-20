@@ -98,7 +98,7 @@ struct StudioPanel {
             auto p=values.place(index,j!=0);
             auto& proxy=rig.pickup[j];proxy.active=p.type()!=0;
             if constexpr(requires { proxy.pattern; }){
-                proxy.pattern=options.enabled(pm::model::polar)?(j?p.type():std::max(1,p.type())):0;
+                proxy.pattern=(options.instrumentOwned||options.enabled(pm::model::polar))?(j?p.type():std::max(1,p.type())):0;
                 proxy.active|=proxy.pattern!=0;
             }
             if(!proxy.active)continue;
@@ -143,11 +143,11 @@ struct StudioPanel {
         auto extended=[&](int i,bool part,const char* label=nullptr){
             auto& f=part?fx::strip[i]:fx::extra[i];
             int id=part?local(m,i):global(i);
-            return Knob{id,read(id),f.lo,f.hi,label?label:f.name,{f.unit,(f.lo==.25f||f.hi==12||f.lo==-24)?1:0}};
+            return Knob{id,read(id),f.lo,f.hi,label?label:options.instrumentOwned&&i==fx::impulse&&!part?"Room level":f.name,{f.unit,(f.lo==.25f||f.hi==12||f.lo==-24)?1:0}};
         };
         auto original=[&](int i){
             i=std::clamp(i,0,int(fx::count)-1);auto& f=fx::specs[i];
-            return Knob{base+i,values.get(i),f.lo,f.hi,i==fx::compression?"Comp":f.name,
+            return Knob{base+i,values.get(i),f.lo,f.hi,i==fx::compression?"Comp":options.instrumentOwned&&i==fx::reverb?"Reverb FX":options.instrumentOwned&&i==fx::decay?"FX tail":f.name,
                 {f.unit,i==fx::decay?2:i==fx::tone?1:0}};
         };
         if(page==shape){
@@ -253,10 +253,15 @@ struct StudioPanel {
             caption(291,"PARAMETRIC EQ    /    COMPRESSION");
             caption(449,"Limit at 0 dB is off   /   A lower value sets the ceiling");
         }else if(page==space){
-            for(int i=0;i<4;i++)g.button(cell(4,i,155),fx::spaces[i],int(values.global[fx::space])==i);
+            if(options.instrumentOwned){
+                g.button(cell(2,0,155),"Synthetic room",!options.enabled(pm::model::customIR));
+                g.button(cell(2,1,155),"Imported room",options.enabled(pm::model::customIR));
+                if(options.enabled(pm::model::customIR))caption(184,options.v[pm::model::irReady]?"Imported IR active":"Load a WAV in Model / Outputs");
+                else for(int i=0;i<4;i++)g.button(cell(4,i,184,22),fx::spaces[i],int(values.global[fx::space])==i);
+            }else for(int i=0;i<4;i++)g.button(cell(4,i,155),fx::spaces[i],int(values.global[fx::space])==i);
             caption(300,"ECHO    /    HOST TEMPO");
             for(int i=0;i<6;i++)g.button(cell(6,i,324,24),fx::notes[i],int(values.global[fx::syncNote])==i);
-            caption(462,"Early reflections   /   Synthetic stereo IR   /   Reverb tail");
+            caption(462,options.instrumentOwned?"ROOM    /    REVERB FX    /    ECHO FX":"Early reflections   /   Synthetic stereo IR   /   Reverb tail");
         }else{
             caption(158,"COMPARE    /    CURRENT SLOT + EFFECTS");
             for(int i=0;i<2;i++)g.button(cell(3,i,190,33),i?"B":"A",bank==i);
@@ -336,7 +341,10 @@ struct StudioPanel {
                 for(int i=0;i<4;i++)if(Rect{884+105*(i%2),381+38*(i/2),100,30}.contains(x,y))
                     toggle(fx::muteA+i);
             }else if(page==space){
-                for(int i=0;i<4;i++)if(hit(4,i,155))write(global(fx::space),float(i));
+                if(options.instrumentOwned){
+                    for(int i=0;i<2;i++)if(hit(2,i,155))write(options.base+pm::model::customIR,float(i));
+                    if(!options.enabled(pm::model::customIR))for(int i=0;i<4;i++)if(hit(4,i,184,22))write(global(fx::space),float(i));
+                }else for(int i=0;i<4;i++)if(hit(4,i,155))write(global(fx::space),float(i));
                 for(int i=0;i<6;i++)if(hit(6,i,324,24))write(global(fx::syncNote),float(i));
             }else if(page==compare){
                 auto& sounds=memory[std::max(m.slot,0)];
