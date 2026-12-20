@@ -28,10 +28,10 @@ struct Opening {
         delay=elapsed=0;duration=.005;curve=2;
     }
     void advance(double dt){
-        if(elapsed>=delay+duration)return;
         elapsed+=dt;
-        if(elapsed<=delay)return;
-        double u=std::min(1.,(elapsed-delay)/duration);
+        if(elapsed<delay)return;
+        // An instantaneous opening must reach its endpoint even at an exact delay boundary.
+        double u=duration>0?std::min(1.,(elapsed-delay)/duration):1.;
         if(curve==1)u=-std::expm1(-4*u)/.9816843611112658;
         if(curve==2)u=u*u*(3-2*u);
         grip=initial+(final-initial)*u;

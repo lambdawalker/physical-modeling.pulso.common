@@ -33,6 +33,11 @@ struct PulsoSoftwareCanvas final : ui::Painter, pm::ui::SoftwareSurface {
             u=nextX;v=nextY;
         }
     }
+    void bitmap(ui::Rect r,const unsigned* pixels) override {
+        const int x0=pixel(r.x),y0=pixel(r.y),w=pixel(r.x+r.w)-x0,h=pixel(r.y+r.h)-y0;
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++)if(x+x0>=0&&y+y0>=0&&x+x0<screen.w&&y+y0<screen.h)
+            screen[y+y0][x+x0]=pixels[std::min(r.h-1,y*r.h/h)*r.w+std::min(r.w-1,x*r.w/w)];
+    }
     int measure(const char* s,ui::Type type) override {
         return int(std::lround(faces[type].width(s)/density));
     }

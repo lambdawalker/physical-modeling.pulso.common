@@ -40,7 +40,7 @@ def build_editor(root,product,out):
     # branding in the instrument repository. Other products keep the default UI.
     (out/'product-editor.js').write_text('export default null;\n')
     for asset in (root/'web').glob('product-*'):
-        if asset.suffix in ('.js','.css'):
+        if asset.suffix in ('.js','.css','.html'):
             shutil.copy2(asset,out/asset.name)
 
 def main():
