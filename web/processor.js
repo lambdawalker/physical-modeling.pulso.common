@@ -19,8 +19,27 @@ class PulsoProcessor extends scope.WamProcessor {
         });
     }
     async _onMessage(message) {
-        try { await this.ready; await super._onMessage(message); }
-        catch(error) { this.port.postMessage({pulsoError:error.message}); }
+        try {
+            await this.ready;
+            if(message.data.pulsoRequest){
+                const {id,kind,key,value,bytes}=message.data;
+                let result;
+                if(kind==='snapshot'){
+                    const ptr=this.engine._pulso_snapshot()/4;
+                    result=this.engine.HEAPF32.slice(ptr,ptr+this.engine._pulso_count());
+                }else if(kind==='state'){
+                    result=this.engine.ccall('pulso_state','number',['string','string'],[key,String(value)]);
+                    if(!result)throw Error('Unsupported native editor action');
+                }else if(kind==='impulse'){
+                    if(!(bytes instanceof Uint8Array)||bytes.length>33554432)throw Error('Invalid WAV import');
+                    this.engine.FS.writeFile('/pulso-ir.wav',bytes);
+                    result=this.engine.ccall('pulso_state','number',['string','string'],['pulsoIR','/pulso-ir.wav']);
+                }else throw Error('Unknown editor request');
+                this.port.postMessage({pulsoReply:id,result});return;
+            }
+            await super._onMessage(message);
+        }
+        catch(error) { this.port.postMessage(message.data.pulsoRequest?{pulsoReply:message.data.id,error:error.message}:{pulsoError:error.message}); }
     }
     _generateWamParameterInfo() {
         const e = this.engine, info = {};

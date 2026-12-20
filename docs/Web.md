@@ -1,18 +1,18 @@
 # Browser instruments and WAM 2
 
-The browser package includes two entry points. `index.html` runs the native
-portable editor, C++ sound engine and procedural Art models through SDL 2 and
-WebAssembly. `wam.html` provides the accessible parameter editor backed by
-AudioWorklet; a WAM 2 host continues to load `index.js`.
+All browser views use the same C++ DSP in an AudioWorklet. `index.html` offers
+**Native UI** and an experimental **HTML + WebGL** view. Switching views keeps
+the same audio node and parameter values. `wam.html` retains the original
+plain HTML editor; WAM 2 hosts load `index.js`.
 
 ## Build and play
 
 Activate **Emscripten 4.0.22**. Clone `https://github.com/webaudiomodules/sdk`
 and check out `d425ee7ec0479b2a2ee0940374242356997b8ba6` (SDK 0.0.12).
 Initialize `Source/DPF`, `Source/vendor/pulso/common`, `Source/vendor/pulso/art`
-and `Source/vendor/bgfx`. The latter supplies the pinned font rasterizer;
-the browser does not build bgfx or require a GPU. On Linux install DejaVu fonts
-(`fonts-dejavu-core`), then run from an instrument checkout:
+and `Source/vendor/bgfx`. bgfx supplies the pinned font rasterizer; the browser
+does not build bgfx. On Linux install `fonts-dejavu-core`, then run from an
+instrument checkout:
 
 ```bash
 scripts/web.sh --sdk /path/to/wam-sdk
@@ -20,77 +20,89 @@ uv run -m http.server --directory dist/web/Foundry 8000
 ```
 
 Replace Foundry with the product name. Open `http://localhost:8000/index.html`
-and press **Start instrument**. The page needs HTTP(S), not a `file:` URL.
-Serve `.js` as JavaScript and `.wasm` as `application/wasm`. No cross-origin
-isolation headers are required. All sound and drawing run on the device.
+and press **Start instrument**. HTTP(S) is required. Serve `.js` as JavaScript
+and `.wasm` as `application/wasm`. No cross-origin isolation headers are needed.
 
-## Native editor in the browser
+Use `?view=native` or `?view=html` for a direct comparison link. The View menu
+switches without restarting audio or applying defaults. Save/load JSON presets
+in the header works in both views. These presets are product/version-specific.
 
-The build compiles each product's existing `Source/standalone/main.cpp`,
-Panel, Draw and Art adapter. Its native controls, profiles, keyboard mappings,
-3D models, picking, animation, microphone controls and secondary panels are
-shared with the desktop portable editor. The browser uses the software
-renderer, not a separately maintained approximation of the instruments.
+## Native editor
 
-- Click the piano or a playable surface; use the typing shortcuts printed on
-  the keys. Drag controls or click their readouts to enter values. The native
-  editor handles CC assignment, variation, slot selection and execution maps.
-- Use the camera gestures displayed on the stage. The 3D switch retains the
-  native flat-view fallback. Touch uses SDL's primary-pointer emulation.
-- **Connect MIDI** requires browser support, HTTPS/localhost and permission.
-  MIDI reaches the same native engine queue as on-screen performance.
-- **Stop sound** silences and pauses the audio device; **Resume audio** resumes
-  it. Hidden pages pause audio and throttle the editor loop. Window blur sends
-  panic. Returning from a hidden tab respects a manually paused device.
-- **Import WAV** sends a file up to 32 MiB to the native measured-impulse loader.
-  Format validation and interpretation remain with that loader.
-- Native MIDI export downloads a file instead of dragging an operating-system
-  pathname into another application.
-- Kits saved using the native Library live in browser storage. Compact editors'
-  execution maps are checkpointed every five seconds. Browser storage is
-  origin-local and may be unavailable or cleared; it is not a desktop folder.
-- Small screens scroll the full editor horizontally. **Full screen** expands
-  the viewport; it does not change the instrument's logical hit coordinates.
+`tools/web/editor.py` compiles `Source/Editor.cpp` with the small browser DPF UI
+adapter in `web/ui/`. It reuses Panel, Draw, Art, profiles, keyboard mappings,
+CC controls, surface picking, animation and secondary panels. The UI module
+contains no DSP engine, SDL audio device or ScriptProcessor. Its callbacks
+send parameters, MIDI and native gestures to the WAM node. A 10 Hz bulk snapshot
+returns parameters and meters; visible drawing is capped at approximately 30 Hz.
+The portable software renderer still costs CPU, so a slow phone can have a
+sluggish native view even though audio no longer runs on the rendering thread.
 
-The adapter yields the native event loop using Asyncify. SDL's browser audio
-backend currently uses ScriptProcessor on the main thread. Heavy rendering
-can interrupt audio on slower devices. This is a standalone browser editor,
-not the editor returned by WAM `createGui()`. It is stereo; native Multi output
-routing, desktop file drag-and-drop and offline/PWA installation are not
-provided. Desktop CPU meters are not browser performance measurements.
+- Click the piano or a visible surface. Use the typing shortcuts printed on
+  the keys; focus the canvas first. Numeric readouts accept typed values.
+- Camera navigation uses the native editor's controls. Native 3D off retains
+  its flat view. Pointer coordinates scale into the same logical canvas.
+- The native Library stores kits under `/home/web` in origin-local IndexedDB.
+  Storage is synchronized every five seconds and when changing views. Browser
+  storage can be cleared; save external presets for a durable copy.
+- MIDI export downloads files instead of dragging desktop paths.
+- Small screens scroll the full native editor horizontally.
 
-`tools/web/editor.py` stages a temporary platform adapter and fonts without
-rewriting product sources. It verifies the MIDI callback and persistence hook
-markers, failing the build if upstream code changes them. Those hooks must be
-reviewed whenever a standalone adapter changes.
+## HTML / WebGL preview
 
-## WAM entry point
+The alternate view uses real HTML knobs, editable numeric values, searchable
+parameter groups, a touch piano and camera buttons. It fits narrow screens.
+At most 12 parameter controls are mounted at once, including for instruments
+with thousands of mapping parameters. All exposed writable parameters can be
+found using search or All. Enum parameters currently show numeric IDs; full
+native profile pickers, pattern editing, execution-map editing and the kit
+Library remain available in Native UI.
 
-A WAM 2 host loads `index.js` and uses
-`createInstance(groupId, audioContext, initialState)`. Each worklet owns its
-own Wasm instance and fixed 64 MiB memory. The bridge uses DPF's pinned
-`PluginExporter` API; DPF upgrades must run native/Wasm comparison tests.
-Enable CORS for the module and dependencies when embedding from another site.
+Art still generates and projects the instrument mesh in C++. The browser
+uploads its packed vertices to WebGL 2, falling back to WebGL 1, and draws
+opaque triangles plus translucent microphone overlays. It does not upload a
+software-rendered canvas as a texture. The existing native scene picker and
+gesture logic consume the same coordinates. Rasterization moves to the GPU;
+mesh construction and interaction still run on the main thread.
 
-The WAM editor retains searchable controls, touch/computer keys, hardware MIDI,
-sample-timed MIDI, automation, basic transport and version-specific JSON
-presets. Native VST3/CLAP state and native browser kit files are not WAM presets.
-Its `createGui()` does not yet embed the native 3D editor or import impulses.
+GPU loss leaves HTML controls, the piano and audio operational. The view tries
+to restore its buffers when the context returns. If WebGL is unavailable, use
+the HTML piano or switch to Native UI. Drawing resolution is capped at 1.5×
+CSS pixels. The displayed CPU milliseconds measure UI update/upload time, not
+GPU time, end-to-end audio latency or a device benchmark.
+
+## Shared audio and files
+
+**Connect MIDI** requires browser support, HTTPS/localhost and permission.
+**Stop sound** sends panic and pauses audio; **Resume audio** restarts it.
+Hidden pages pause audio and rendering; returning respects a manual pause.
+Window blur releases held notes. **Import WAV** sends a file up to 32 MiB to the
+native measured-impulse loader. Format validation remains in that loader;
+large imports can briefly interrupt audio while they are decoded.
+
+A WAM host loads `index.js` using `createInstance(groupId, audioContext,
+initialState)`. Each instance owns fixed 64 MiB Wasm DSP memory. The bridge
+uses DPF's pinned `PluginExporter`; upgrades require native/Wasm comparison.
+Enable CORS on all modules when embedding across sites. WAM `createGui()`
+still returns the plain HTML editor. Native VST3/CLAP state and browser kit
+files are distinct from WAM JSON presets. Browser output is stereo. Multi
+routing, desktop drag-and-drop and offline/PWA installation are not provided.
 
 ## Verification
 
-`node tools/web/test-editor.cjs /path/to/web/Product` exercises the real native
-editor in Chromium: nonempty canvas, keyboard audio, finite samples, camera
-interaction, and a 390-pixel viewport. It observes the real SDL audio callback;
-it does not substitute a sound engine or renderer.
+- `node tools/web/test-editor.cjs /path/to/web/Product`: real Chromium native
+  keyboard/surface sound, rendered pixels, orbit, HTML controls, unchanged
+  audio node/settings across view switches, mobile width and GPU-loss fallback.
+  Set `WEBGL1=1` to force the fallback. No substituted audio engine is used.
+- `test-audio-isolation.cjs`: rejects any main-thread ScriptProcessor and
+  requires AudioWorklet. Accepts a built directory or deployed URL.
+- `test.cjs`: real WAM audio, independent instances and state recall.
+- `test-engine.mjs`: compiled DSP, state and sample-timed MIDI; `compare.py`
+  compares the same bridge compiled natively.
+- `compare-engines.mjs old-directory new-directory`: compares identical MIDI
+  renders at 44.1, 48 and 96 kHz against a previous browser engine.
 
-`node tools/web/test.cjs /path/to/web/Product` tests real AudioWorklet audio,
-independent WAM instances and state recall. `test-engine.mjs` checks compiled
-DSP, state and sample-timed MIDI under a minimal worklet harness, while
-`compare.py` compares the render with the same native bridge.
-
-The reusable packaging workflow runs both browser tests and distributes the
-editor and WAM together in `Product-X.Y.Z-Web-WAM.zip`. Product Pages builds
-publish the same editor at `play/`. Safari, Firefox, physical MIDI devices and
-real mobile audio performance require separate acceptance testing. Keep the
-included product, Art, Common, DPF, SDL, stb, DejaVu and SDK notices intact.
+The reusable packaging workflow ships all views in `Product-X.Y.Z-Web-WAM.zip`.
+Product Pages deploys them at `play/`. Actual Android Chrome performance,
+Safari, Firefox and physical MIDI devices need separate acceptance testing.
+Keep all bundled license notices intact.

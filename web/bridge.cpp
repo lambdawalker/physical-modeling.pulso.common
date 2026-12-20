@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <cstring>
+#include <vector>
 using namespace DISTRHO;
 namespace {
 constexpr unsigned capacity=512;
@@ -14,6 +16,7 @@ float* outputs[]={samples[0],samples[1]};
 MidiEvent events[capacity]{};
 unsigned queued=0;
 TimePosition position;
+std::vector<float> snapshot;
 bool changed(void*,uint32_t,float){return true;}
 bool valid(unsigned i){return plugin&&i<plugin->getParameterCount();}
 }
@@ -25,10 +28,14 @@ int pulso_init(double rate){
     d_nextBufferSize=capacity;d_nextSampleRate=rate;
     d_nextCanRequestParameterValueChanges=true;
     plugin=std::make_unique<PluginExporter>(nullptr,nullptr,changed,nullptr);
-    plugin->activate();position={};return 1;
+    plugin->activate();snapshot.resize(plugin->getParameterCount());position={};return 1;
 }
 void pulso_destroy(){if(plugin)plugin->deactivateIfNeeded();plugin.reset();queued=0;}
 unsigned pulso_count(){return plugin?plugin->getParameterCount():0;}
+const float* pulso_snapshot(){
+    for(unsigned i=0;i<snapshot.size();++i)snapshot[i]=plugin->getParameterValue(i);
+    return snapshot.data();
+}
 const char* pulso_name(unsigned i){return valid(i)?plugin->getParameterName(i).buffer():"";}
 const char* pulso_symbol(unsigned i){return valid(i)?plugin->getParameterSymbol(i).buffer():"";}
 const char* pulso_unit(unsigned i){return valid(i)?plugin->getParameterUnit(i).buffer():"";}
@@ -51,6 +58,12 @@ int pulso_midi(unsigned status,unsigned a,unsigned b){
     auto& e=events[queued++];e={};e.frame=0;
     e.size=((status&0xf0)==0xc0||(status&0xf0)==0xd0)?2:3;
     e.data[0]=status;e.data[1]=a;e.data[2]=b;return 1;
+}
+int pulso_state(const char* key,const char* value){
+    if(!plugin||!key||!value||std::strlen(value)>4096)return 0;
+    if(std::strcmp(key,"surfaceStrike")&&std::strcmp(key,"handContact")&&
+       std::strcmp(key,"stopPlayback")&&std::strcmp(key,"pulsoIR"))return 0;
+    plugin->setState(key,value);return 1;
 }
 void pulso_transport(double bpm,double beat,int playing){
     if(!plugin||!std::isfinite(bpm)||bpm<=0||!std::isfinite(beat)||beat<0)return;
