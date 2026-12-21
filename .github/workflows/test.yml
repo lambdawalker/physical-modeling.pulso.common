@@ -16,3 +16,24 @@ jobs:
         with:
           persist-credentials: false
       - run: make test
+  layout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Verify the shared responsive instrument frame
+        env:
+          SCREENSHOT_DIR: ${{ runner.temp }}/layout-previews
+        run: |
+          npm install --no-save --prefix "$RUNNER_TEMP/layout-test" playwright@1.51.1
+          "$RUNNER_TEMP/layout-test/node_modules/.bin/playwright" install --with-deps chromium
+          NODE_PATH="$RUNNER_TEMP/layout-test/node_modules" node tools/web/test-instrument-layout.cjs web --fixture
+      - name: Save shared layout previews
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: shared-layout-previews
+          path: ${{ runner.temp }}/layout-previews/
+          if-no-files-found: ignore

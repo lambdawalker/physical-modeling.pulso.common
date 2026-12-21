@@ -87,7 +87,7 @@ const server=http.createServer((req,res)=>{
    await page.locator('.slot-strip button').first().click();
    await page.locator('.instrument-tabs button').filter({hasText:/^All$/}).click();
   }else if(await page.locator('.foundry-tabs').count()){
-   await page.locator('.bell-slot').first().click();
+   await page.locator('.slot-card').first().click();
    await page.locator('.foundry-tabs button').filter({hasText:/^All$/}).click();
   }
   // Exercise retained tuning, not the first card (which can be a level/mute).
