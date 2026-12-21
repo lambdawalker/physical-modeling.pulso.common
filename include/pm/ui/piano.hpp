@@ -111,7 +111,7 @@ struct Piano {
             if(r.w<3)continue;
             if(!dark){r.x++;r.w-=2;}
             auto [midi,shortcut,stroke,phrase,unused,lit,chosen,part]=label(j);
-            char code[5]{};
+            char code[16]{};
             if(book.data){
                 auto route=book.route(midi);
                 if(route.assigned()){

@@ -62,7 +62,7 @@ int pulso_midi(unsigned status,unsigned a,unsigned b){
 int pulso_state(const char* key,const char* value){
     if(!plugin||!key||!value||std::strlen(value)>4096)return 0;
     if(std::strcmp(key,"surfaceStrike")&&std::strcmp(key,"handContact")&&
-       std::strcmp(key,"executionPreview")&&std::strcmp(key,"stopPlayback")&&std::strcmp(key,"pulsoIR"))return 0;
+       std::strcmp(key,"executionPreview")&&std::strcmp(key,"touchSurface")&&std::strcmp(key,"stopPlayback")&&std::strcmp(key,"pulsoIR"))return 0;
     plugin->setState(key,value);return 1;
 }
 void pulso_transport(double bpm,double beat,int playing){

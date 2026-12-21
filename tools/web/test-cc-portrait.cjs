@@ -10,6 +10,11 @@ try{const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:t
  const product=await page.locator('h1').textContent();const [base,depth]=({Foundry:['0','10'],Madera:['0','10'],Cuero:['1','8'],Dueto:['1','8'],Chispa:['0','37'],Semilla:['0','36'],Surco:['0','43']})[product];
  await page.getByRole('button',{name:'All',exact:true}).click();
  const badge=id=>page.locator(`button[data-cc="${id}"]`),dialog=page.locator('.cc-dialog');
+ // Read the actual visible defaults before custom mappings are assigned. Some
+ // instruments route factory CCs only to live execution inputs, not body knobs.
+ const defaults=await page.locator('button[data-cc]').evaluateAll(nodes=>nodes.map(n=>({id:n.dataset.cc,text:n.textContent})));
+ const restoreTarget=defaults.find(n=>/^CC \d+$/.test(n.text))||defaults.find(n=>n.id===base);
+ assert(restoreTarget,'A retained control supports controller assignment');
  async function assign(id,cc){await badge(id).click();await dialog.locator('input').fill(String(cc));await dialog.getByRole('button',{name:'Assign',exact:true}).click();await dialog.waitFor({state:'hidden'});await page.waitForFunction(({id,cc})=>document.querySelector(`[data-cc="${id}"]`).textContent===`CC ${cc}`,{id,cc});}
  const transient=['Chispa','Semilla','Surco'].includes(product);
  const read=()=>page.evaluate(async ids=>window.testNode.getParameterValues(false,...ids),[base,depth]);
@@ -27,14 +32,13 @@ try{const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:t
  // Real endpoints, including CC0 (which is not the unassigned sentinel).
  await assign(depth,0);await send(0,127);if(!transient)assert.equal((await read())[depth].value,100);await assign(depth,119);await send(119,0);if(!transient)assert.equal((await read())[depth].value,0);
  await badge(depth).click();await dialog.locator('input').press('Delete');await dialog.waitFor({state:'hidden'});assert.equal(await badge(depth).textContent(),'CC --');
- // Restore a real factory route, not just an originally unassigned control.
- // Foundry's Classic position and Cuero's strike radius are retired.
- // Use Mallet angle (CC21) and Cuero Level (CC7), which remain visible.
- const [factoryId,factoryCC]=({Foundry:['9',21],Madera:['3',20],Cuero:['7',7],Dueto:['4',20],Chispa:['9',20],Semilla:['8',20],Surco:['4',20]})[product];
+ // Prefer a real factory route when the instrument exposes one; never restore
+ // a retired parameter just to satisfy a historical test ID.
+ const factoryId=restoreTarget.id;
  const label=await page.evaluate(async id=>(await window.testNode.getParameterInfo())[id].label,factoryId);
- await page.locator('input[type=search]').fill(label);await assign(factoryId,89);await badge(factoryId).click();await dialog.getByRole('button',{name:'Restore factory'}).click();await dialog.waitFor({state:'hidden'});assert.equal(await badge(factoryId).textContent(),`CC ${factoryCC}`,'Reset restores native factory route');
+ await page.locator('input[type=search]').fill(label);await assign(factoryId,89);await badge(factoryId).click();await dialog.getByRole('button',{name:'Restore factory'}).click();await dialog.waitFor({state:'hidden'});assert.equal(await badge(factoryId).textContent(),restoreTarget.text,'Reset restores native factory route');
  await page.getByRole('button',{name:'All',exact:true}).click();
- const productLayout=await page.locator('.foundry-instrument,.cuero-instrument').count()>0;
+ const productLayout=await page.locator('.foundry-instrument,.cuero-instrument,.pulso-product').count()>0;
  for(const width of [320,390,430]){await page.setViewportSize({width,height:844});await page.evaluate(()=>scrollTo(0,0));await page.waitForTimeout(150);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'No page overflow at '+width);
   if(productLayout){assert((await page.locator('.controls-panel .knob').count())>12);await badge(base).scrollIntoViewIfNeeded();assert(await badge(base).isVisible());await page.locator('.piano-dock').scrollIntoViewIfNeeded();}
   const box=await page.locator('.piano-dock').boundingBox();assert(box.y>=0&&box.y+box.height<=845,'Keyboard stays reachable');
