@@ -91,7 +91,9 @@ struct PulsoSoftwareCanvas final : ui::Painter, pm::ui::SoftwareSurface {
         if(pm::ui::browser::sceneOnly){
             if constexpr(PreparePose)wk.scene(pose);
             mesh.build(pose);pm::ui::browser::capture(mesh,ui::stage);
-            if constexpr(requires{wk.projectExecution(*this,pose,threeD,false);})wk.projectExecution(*this,pose,threeD,false);
+            [&]<class Work>(Work& work){
+                if constexpr(requires{work.projectExecution(*this,pose,threeD,false);})work.projectExecution(*this,pose,threeD,false);
+            }(wk);
             return;
         }
         if(screen.data.empty()||density!=canvas.scale())resize(canvas.scale());
