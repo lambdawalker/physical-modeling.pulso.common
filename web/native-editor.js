@@ -17,8 +17,14 @@ export async function mountNativeEditor(plugin,canvas,{report=console.error,onFi
  const width=matchMedia('(max-width:700px)').matches?840:1120,height=width*5/7;
  canvas.width=width;canvas.height=height;editor._pulso_ui_scene_mode(Number(sceneOnly));editor._pulso_ui_init(width,height,context.sampleRate);
  let disposed=false,sceneVisible=true,sceneInView=true,lastValues,frame=0,lastFrame=0,revision=-1,image;
- const visibility=sceneOnly?new IntersectionObserver(entries=>{sceneInView=entries[0].isIntersecting;}):null;
- visibility?.observe(canvas);
+ const visibility=sceneOnly?new IntersectionObserver(entries=>{
+  // Layout can queue offscreen and onscreen transitions in one batch.
+  // Apply them in order so an earlier hidden rect cannot freeze a visible stage.
+  for(const entry of entries)sceneInView=entry.isIntersecting;
+ }):null;
+ // Track the visible aperture, not the enlarged cover canvas. Resizing and
+ // scrolling must suspend only when the actual stage leaves the viewport.
+ visibility?.observe(canvas.closest('.stage-canvas')||canvas);
  const graphics=sceneOnly?null:canvas.getContext('2d',{alpha:false});
  const stage=sceneOnly?createStage(canvas,report):null;
  const update=async()=>{
@@ -59,5 +65,5 @@ export async function mountNativeEditor(plugin,canvas,{report=console.error,onFi
  on(canvas,'blur',()=>{typing.release();editor._pulso_ui_focus(0);});
  on(canvas,'focus',()=>editor._pulso_ui_focus(1));
  const syncTimer=setInterval(()=>editor.FS.syncfs(false,error=>{if(error)report(error);}),5000);
- return {editor,logicalWidth:width,update,midi,setSceneVisible(visible){sceneVisible=visible;typing.release();editor._pulso_ui_focus(0);if(visible)editor._pulso_ui_scene_mode(Number(sceneOnly));},addKeyboardArea:typing.add,releaseKeyboard:typing.release,piano(){pianoKeys=[];editor._pulso_ui_piano();return pianoKeys;},selectPiano:index=>!!editor._pulso_ui_piano_select(index),dispose(){visibility?.disconnect();typing.dispose();disposed=true;abort.abort();clearInterval(syncTimer);clearTimeout(snapshotTimer);cancelAnimationFrame(frame);editor._pulso_ui_focus(0);editor._pulso_ui_destroy();editor.FS.syncfs(false,error=>{if(error)report(error);});stage?.dispose();}};
+ return {editor,logicalWidth:width,update,midi,setSceneVisible(visible){visible=!!visible;if(sceneVisible===visible)return;sceneVisible=visible;typing.release();editor._pulso_ui_focus(0);if(visible)editor._pulso_ui_scene_mode(Number(sceneOnly));},addKeyboardArea:typing.add,releaseKeyboard:typing.release,piano(){pianoKeys=[];editor._pulso_ui_piano();return pianoKeys;},selectPiano:index=>!!editor._pulso_ui_piano_select(index),dispose(){visibility?.disconnect();typing.dispose();disposed=true;abort.abort();clearInterval(syncTimer);clearTimeout(snapshotTimer);cancelAnimationFrame(frame);editor._pulso_ui_focus(0);editor._pulso_ui_destroy();editor.FS.syncfs(false,error=>{if(error)report(error);});stage?.dispose();}};
 }

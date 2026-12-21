@@ -47,12 +47,14 @@ export function mountExecutionEditor(root,view,releasePiano=()=>{}){
    const group=document.createElement('fieldset'),legend=document.createElement('legend'),grid=document.createElement('div');legend.textContent=name;grid.className='profile-control-grid';group.append(legend);
    if(state.position&&fields.some(({id})=>id===state.position.x)){group.classList.add('position-group');preview.hidden=false;group.append(preview);}
    group.append(grid);
+   const hasDetails=fields.some(({spec})=>valid(spec.selector)||spec.hint);
    for(const {spec:s,id}of fields){
     if(s.toggle){const label=document.createElement('label'),input=document.createElement('input');label.className='profile-switch';input.type='checkbox';input.dataset.editField=id;input.setAttribute('aria-label',s.name);input.onchange=()=>setField(id,Number(input.checked));label.append(document.createTextNode(s.name),input);legend.append(label);continue;}
     const knob=createKnob({id:String(id),depth:valid(s.variation)?String(s.variation):null,info,get:key=>state.values[Number(key)],set:(key,value)=>setField(Number(key),value),register:(key,widget)=>widgets.set(key,widget)});knob.dataset.field=id;
     if(s.choices?.length){const output=document.createElement('output');output.className='execution-choice';knob.querySelector('.knob-readouts').append(output);knob.querySelector('.base-readout').hidden=true;}
-    if(valid(s.selector)){const select=selectField(s.selector,'velocity-source');knob.querySelector('.knob-title').after(select);const incoming=document.createElement('output');incoming.className='incoming-velocity';incoming.textContent='Incoming';knob.append(incoming);}
-    else if(s.hint){const hint=document.createElement('small');hint.className='control-hint';hint.textContent=s.hint;knob.querySelector('.knob-title').after(hint);}
+    const detail=document.createElement('div');detail.className='profile-control-detail';if(hasDetails)knob.querySelector('.knob-title').after(detail);
+    if(valid(s.selector)){const select=selectField(s.selector,'velocity-source');detail.append(select);const incoming=document.createElement('output');incoming.className='incoming-velocity';incoming.textContent='Incoming';knob.append(incoming);}
+    else if(s.hint){const hint=document.createElement('small');hint.className='control-hint';hint.textContent=s.hint;detail.append(hint);}
     grid.append(knob);
    }
    box.append(group);
@@ -99,8 +101,7 @@ export function mountExecutionEditor(root,view,releasePiano=()=>{}){
  on($('.name'),'input',()=>{sendName(27,$('.name').value);refresh();});
  on($('.layout-name'),'input',()=>{sendName(28,$('.layout-name').value);refresh();});
  on($('.save'),'click',()=>{if((state.copy&&!/^[ -~]{1,24}$/.test($('.name').value))||(state.copyLayout&&!/^[ -~]{1,24}$/.test($('.layout-name').value))){$('.error').textContent='Use 1–24 printable ASCII characters for names.';return;}if(state.copy)sendName(27,$('.name').value);if(state.copyLayout)sendName(28,$('.layout-name').value);action(29);});
- on($('.audition'),'click',()=>action(30));on($('.scene'),'click',()=>{const stage=root.querySelector('.stage-panel');if(stage)stage.open=true;action(31,1);root.querySelector('canvas')?.scrollIntoView({block:'center'});});on(sceneBar.querySelector('button'),'click',()=>action(31,0));
- on($('.execution-fields'),'wheel',e=>{if(!e.ctrlKey)return;const card=e.target.closest('[data-field]');if(!card)return;e.preventDefault();let id=Number(card.dataset.field);if(e.shiftKey&&valid(state.specs[id].variation))id=state.specs[id].variation;setField(id,state.values[id]+(e.deltaY<0?1:-1)*(state.specs[id].step||1));},{passive:false});
+ on($('.audition'),'click',()=>action(30));on($('.scene'),'click',()=>{const stage=root.querySelector('.stage-panel');if(stage)stage.open=true;action(31,1);(root.querySelector('.stage-canvas')||root.querySelector('canvas'))?.scrollIntoView({block:'center'});});on(sceneBar.querySelector('button'),'click',()=>action(31,0));
  on(root.querySelector('canvas'),'pointerup',()=>{if(state?.scene)refresh();});
  const piano=root.querySelector('.piano'),open=button=>{view.releaseKeyboard();releasePiano();action(20,Number(button.dataset.midi));};
  on(piano,'pointerdown',e=>{const button=e.target.closest('[data-midi]');if(!button)return;if(e.ctrlKey){e.preventDefault();e.stopImmediatePropagation();open(button);}else if(e.pointerType==='touch'){if(hold)clearTimeout(hold.timer);hold={id:e.pointerId,x:e.clientX,y:e.clientY,fired:false,timer:setTimeout(()=>{if(hold){hold.fired=true;open(button);}},550)};}},{capture:true});

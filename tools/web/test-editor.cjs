@@ -17,6 +17,13 @@ const server=http.createServer((req,res)=>{
   page.on('pageerror',error=>errors.push(error.message));
   await page.addInitScript(({webgl1})=>{
    if(webgl1){const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl2'?null:get.call(this,type,...args);};}
+   // Reproduce a queued offscreen -> onscreen batch during layout startup.
+   // The last entry must determine visibility, even if both arrive together.
+   const Observer=IntersectionObserver;window.batchedStageVisibility=false;
+   window.IntersectionObserver=class extends Observer{constructor(callback,options){super((entries,observer)=>{
+    const latest=entries[entries.length-1];
+    if(!window.batchedStageVisibility&&latest?.target.matches('.stage-canvas')&&latest.isIntersecting){window.batchedStageVisibility=true;callback([{target:latest.target,isIntersecting:false,time:latest.time-.1},...entries],observer);}else callback(entries,observer);
+   },options);}};
    window.audioProbe={peak:0,frames:0,finite:true,script:0,worklet:0};
    const original=AudioContext.prototype.createScriptProcessor;
    AudioContext.prototype.createScriptProcessor=function(...args){window.audioProbe.script++;return original.apply(this,args);};
@@ -63,6 +70,11 @@ const server=http.createServer((req,res)=>{
   assert(await page.evaluate(()=>window.originalNode===window.testNode),'Switching views must not restart audio');
   assert.deepEqual(await page.evaluate(()=>window.testNode.getParameterValues(false)),beforeState);
   await page.waitForFunction(()=>document.querySelector('#metrics').textContent.includes('WebGL'),null,{timeout:15000});
+  await page.waitForFunction(()=>window.batchedStageVisibility);
+  // A resize requires another actual GPU draw, so a stale first frame cannot pass.
+  const divider=page.locator('.height-divider');await divider.focus();await page.keyboard.press('ArrowDown');
+  await page.waitForFunction(()=>{const c=document.querySelector('.stage-canvas canvas');return c.width===Math.max(1,Math.round(c.clientWidth*Math.min(devicePixelRatio,1.5)));},null,{timeout:5000});
+  await page.keyboard.press('ArrowUp');
   if(process.env.SCREENSHOT)await page.screenshot({path:process.env.SCREENSHOT,fullPage:true});
   const stageBounds=await page.locator('canvas').evaluate(canvas=>{
    const r=canvas.getBoundingClientRect(),clip=canvas.closest('.stage-canvas')?.getBoundingClientRect()||r;
@@ -87,7 +99,7 @@ const server=http.createServer((req,res)=>{
    await page.locator('.slot-strip button').first().click();
    await page.locator('.instrument-tabs button').filter({hasText:/^All$/}).click();
   }else if(await page.locator('.foundry-tabs').count()){
-   await page.locator('.bell-slot').first().click();
+   await page.locator('.slot-card').first().click();
    await page.locator('.foundry-tabs button').filter({hasText:/^All$/}).click();
   }
   // Exercise retained tuning, not the first card (which can be a level/mute).
