@@ -84,6 +84,10 @@ export function mountExecutionEditor(root,view,releasePiano=()=>{}){
  on($('.key-enabled'),'change',e=>action(32,Number(!e.target.checked)));on($('.control-mode'),'change',e=>action(23,Number(e.target.value)));on($('.profile'),'change',e=>action(21,state.part,Number(e.target.value)));on($('.part'),'change',e=>action(21,Number(e.target.value),state.profile));on($('.layout'),'change',e=>action(22,Number(e.target.value)));
  on($('.profile-mode'),'click',()=>action(26,Number(!state.copy),Number(state.copyLayout)));on($('.layout-mode'),'click',()=>action(26,Number(state.copy),Number(!state.copyLayout)));on($('.profile-action'),'change',e=>setField(state.action,Number(e.target.value)));
  function sendName(code,text){for(let i=0;i<8;i++){let word=0;for(let j=0;j<3;j++)word|=(text.charCodeAt(i*3+j)||0)<<(8*j);view.editor._pulso_ui_action(code,i,word);}}
+ // Keep typed copy names in the same native draft as the knobs. Otherwise a
+ // subsequent pointer gesture would restore the old name from the snapshot.
+ on($('.name'),'input',()=>{sendName(27,$('.name').value);refresh();});
+ on($('.layout-name'),'input',()=>{sendName(28,$('.layout-name').value);refresh();});
  on($('.save'),'click',()=>{if((state.copy&&!/^[ -~]{1,24}$/.test($('.name').value))||(state.copyLayout&&!/^[ -~]{1,24}$/.test($('.layout-name').value))){$('.error').textContent='Use 1–24 printable ASCII characters for names.';return;}if(state.copy)sendName(27,$('.name').value);if(state.copyLayout)sendName(28,$('.layout-name').value);action(29);});
  on($('.audition'),'click',()=>action(30));on($('.scene'),'click',()=>{const stage=root.querySelector('.stage-panel');if(stage)stage.open=true;action(31,1);root.querySelector('canvas')?.scrollIntoView({block:'center'});});on(sceneBar.querySelector('button'),'click',()=>action(31,0));
  on($('.execution-fields'),'wheel',e=>{if(!e.ctrlKey)return;const card=e.target.closest('[data-field]');if(!card)return;e.preventDefault();let id=Number(card.dataset.field);if(e.shiftKey&&valid(state.specs[id].variation))id=state.specs[id].variation;setField(id,state.values[id]+(e.deltaY<0?1:-1)*(state.specs[id].step||1));},{passive:false});
@@ -93,9 +97,9 @@ export function mountExecutionEditor(root,view,releasePiano=()=>{}){
  on(map,'keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();action(30);}else if(state?.position&&e.key.startsWith('Arrow')){e.preventDefault();const p=state.position,x=state.specs[p.x],y=state.specs[p.y];action(37,state.values[p.x]+(e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0)*(x.step||1),state.values[p.y]+(e.key==='ArrowUp'?1:e.key==='ArrowDown'?-1:0)*(y.step||1));}});
  on(root.querySelector('canvas'),'pointerup',()=>{if(state?.scene)refresh();});
  const piano=root.querySelector('.piano'),open=button=>{view.releaseKeyboard();releasePiano();action(20,Number(button.dataset.midi));};
- on(piano,'pointerdown',e=>{const button=e.target.closest('[data-midi]');if(!button)return;if(e.ctrlKey){e.preventDefault();e.stopImmediatePropagation();open(button);}else if(e.pointerType==='touch'){if(hold)clearTimeout(hold.timer);hold={x:e.clientX,y:e.clientY,fired:false,timer:setTimeout(()=>{if(hold){hold.fired=true;open(button);}},550)};}},{capture:true});
- on(piano,'pointermove',e=>{if(hold&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>7){clearTimeout(hold.timer);hold=null;}},{capture:true});
- for(const type of ['pointerup','pointercancel'])on(piano,type,e=>{if(hold){clearTimeout(hold.timer);if(hold.fired){e.preventDefault();e.stopImmediatePropagation();}hold=null;}},{capture:true});
+ on(piano,'pointerdown',e=>{const button=e.target.closest('[data-midi]');if(!button)return;if(e.ctrlKey){e.preventDefault();e.stopImmediatePropagation();open(button);}else if(e.pointerType==='touch'){if(hold)clearTimeout(hold.timer);hold={id:e.pointerId,x:e.clientX,y:e.clientY,fired:false,timer:setTimeout(()=>{if(hold){hold.fired=true;open(button);}},550)};}},{capture:true});
+ on(piano,'pointermove',e=>{if(hold&&hold.id===e.pointerId&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>7){clearTimeout(hold.timer);hold=null;}},{capture:true});
+ for(const type of ['pointerup','pointercancel'])on(piano,type,e=>{if(hold&&hold.id===e.pointerId){clearTimeout(hold.timer);if(hold.fired){e.preventDefault();e.stopImmediatePropagation();}hold=null;}},{capture:true});
  on(piano,'keydown',e=>{const button=e.target.closest('[data-midi]');if(button&&e.ctrlKey&&e.key==='Enter'){e.preventDefault();e.stopImmediatePropagation();open(button);}},{capture:true});
  return {receive,dispose(){if(hold)clearTimeout(hold.timer);for(const w of widgets.values())w.cancel();abort.abort();sceneBar.remove();dialog.remove();}};
 }

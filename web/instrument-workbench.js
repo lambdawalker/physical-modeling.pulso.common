@@ -10,15 +10,15 @@ export function mountWorkbench(host,options,config={}){
  const commands={cell:50,recipe:51,velocity:52,timing:53,copyPattern:54,bar:56,kitSlot:60,kit:61,exportMidi:62,learn:70,...config.actions};
  const perSlot=config.stepsPerSlot||32,perBar=config.stepsPerBar||16;
  const product=config.product||'pulso',saveKit=config.saveKit??1,loadKit=config.loadKit??2;
- let data,slot=0,count=0,active=false,section=pages[0],stamp='',busy=false,message='';
+ let data,slot=0,count=0,active=false,section=pages[0],stamp='',busy=false,disposed=false,message='';
  const path=(name)=>`${editor().ENV.HOME}/${config.storageDir}/${name}`;
  const kitPath=()=>path(`kit${data.slot}.txt`);
  function invoke(id,value=0,other=0){message='';action(id,value,other);update();}
  async function persist(fn){
-  if(busy)return;busy=true;message='';
-  try{const result=await fn();await syncFiles(editor());message=result||data.message||'';}
-  catch(e){message=e.message;report?.(e);}
-  finally{busy=false;update();}
+  if(busy||disposed)return;busy=true;message='';host.inert=true;const module=editor();
+  try{const result=await fn();if(disposed)return;await syncFiles(module);if(!disposed)message=result||data.message||'';}
+  catch(e){if(!disposed){message=e.message;report?.(e);}}
+  finally{busy=false;if(!disposed){host.inert=false;update();}}
  }
  function confirm(text,fn){
   const dialog=el('dialog','work-confirm');
@@ -28,10 +28,13 @@ export function mountWorkbench(host,options,config={}){
  async function importFile(file,definition){
   await persist(async()=>{
    if(file.size>(definition.limit||2097152))throw Error('This file is too large.');
-   const fs=editor().FS,p=path(definition.fileName(data)),parent=p.slice(0,p.lastIndexOf('/'));
+   const fs=editor().FS,p=path(definition.fileName(data)),parent=p.slice(0,p.lastIndexOf('/')),targetSlot=data.slot;
+   const bytes=new Uint8Array(await file.arrayBuffer());
+   if(disposed)return;
+   if(data.slot!==targetSlot)throw Error('The selected kit slot changed. Select the intended slot and import again.');
    fs.mkdirTree(parent);const old=fs.analyzePath(p).exists?fs.readFile(p):null;
    try{
-    fs.writeFile(p,new Uint8Array(await file.arrayBuffer()));
+    fs.writeFile(p,bytes);
     invoke(definition.action??commands.kit,definition.value??loadKit);
     if(definition.success&&data.message!==definition.success)throw Error(data.message||'Unable to load this file');
    }catch(e){if(old)fs.writeFile(p,old);else if(fs.analyzePath(p).exists)fs.unlink(p);throw e;}
@@ -92,5 +95,5 @@ export function mountWorkbench(host,options,config={}){
   for(const input of host.querySelectorAll('[data-step-value]'))if(document.activeElement!==input)input.value=data.cells?.[slot*perSlot+data.step]?.[input.dataset.stepValue]||0;
  }
  function show(name){if(section===name&&active)return;section=name;message='';render();}
- return {show,setActive(v){if(active===v)return;active=v;host.hidden=!v;render();},update(next,currentSlot,currentCount){if(next)data=next;if(currentSlot!==undefined)slot=currentSlot;if(currentCount!==undefined)count=currentCount;if(!active)return;if(stamp!==`${section}:${slot}:${count}:${data?.bar??0}`)render();else update();},dispose(){ui.dispose();}};
+ return {show,setActive(v){if(active===v)return;active=v;host.hidden=!v;render();},update(next,currentSlot,currentCount){if(next)data=next;if(currentSlot!==undefined)slot=currentSlot;if(currentCount!==undefined)count=currentCount;if(!active)return;if(stamp!==`${section}:${slot}:${count}:${data?.bar??0}`)render();else update();},dispose(){disposed=true;host.inert=false;ui.dispose();}};
 }

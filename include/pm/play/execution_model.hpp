@@ -44,6 +44,7 @@ struct Schema {
     int action=-1;
     const char* description="Edit the physical execution assigned to this key.";
     bool valid(int field)const{return field>=0&&field<count;}
+    bool hasPosition()const{return valid(position.x)&&valid(position.y);}
     bool child(int field)const {
         for(int i=0;i<count;i++)if(fields[i].variation==field||fields[i].selector==field)return true;
         return false;

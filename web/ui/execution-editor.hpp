@@ -22,7 +22,7 @@ template<class Editor,class Book>void execution(Editor& editor,Book book){
     for(int p=0;p<book.slots;p++){auto label=editor.partName(book,p);EM_ASM({Module.pulsoExecution.parts.push({id:$0,name:UTF8ToString($1)});},p,label.c_str());}
     d.affected(book,[](int layout,int note,int part){EM_ASM({Module.pulsoExecution.affected.push({layout:$0,note:$1,part:$2});},layout,note,part);});
     auto pos=schema.position;
-    if(pos.available()){
+    if(schema.hasPosition()){
         auto p=editor.point(book);
         EM_ASM({Module.pulsoExecution.position=({x:$0,y:$1,xVariation:$2,yVariation:$3,rotation:$4,shape:$5,face:$6,disk:!!$7,normalized:[$8,$9,$10,$11,$12,$13]});},pos.x,pos.y,pos.xVariation,pos.yVariation,pos.rotation,pos.shape,pos.face,p.disk(book.type(d.part)),p[play::X],p[play::Y],p[play::SpreadX],p[play::SpreadY],p[play::Rotation],p[play::Shape]);
     }else EM_ASM({Module.pulsoExecution.position=null;});

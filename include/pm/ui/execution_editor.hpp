@@ -40,15 +40,15 @@ struct ExecutionEditor:KeyEditor {
         ensure(b);auto s=schema(b);auto p=play::Profile{};auto pos=s.position;
         auto value=[&](int f,double fallback=0.){return s.valid(f)?double(draft.recipe[f]):fallback;};
         auto normal=[&](int f){const auto& spec=s.fields[f];return (value(f)-spec.lo)*127/std::max(1e-12,spec.hi-spec.lo);};
-        p.v[play::X]=pos.available()?int(std::round(normal(pos.x))):64;
-        p.v[play::Y]=pos.available()?int(std::round(normal(pos.y))):64;
+        p.v[play::X]=s.hasPosition()?int(std::round(normal(pos.x))):64;
+        p.v[play::Y]=s.hasPosition()?int(std::round(normal(pos.y))):64;
         p.v[play::SpreadX]=int(std::round(value(pos.xVariation)*1.27));p.v[play::SpreadY]=int(std::round(value(pos.yVariation)*1.27));
         p.v[play::Rotation]=int(value(pos.rotation));p.v[play::Shape]=int(value(pos.shape));p.v[play::Face]=int(value(pos.face));
         return p;
     }
-    void placeSurface(Book b,ExecutionSurface::Point hit){auto s=schema(b);auto p=s.position;if(!p.available()||hit.face<0)return;if(s.valid(p.face))draft.edit(p.face,hit.face);auto& x=s.fields[p.x];auto& y=s.fields[p.y];place(b,x.lo+hit.x*(x.hi-x.lo)/127.,y.lo+hit.y*(y.hi-y.lo)/127.);}
-    void place(Book b,double x,double y){auto p=schema(b).position;if(!p.available())return;draft.edit(p.x,x);draft.edit(p.y,y);draft.recipe.project();draft.dirty=true;}
-    template<class Build>void project(theme::Brush& g,Rect view,Book b,Build build){ensure(b);if(!sceneEdit||!schema(b).position.available()){guide.clear();return;}guide.begin(view,draft.part);build(guide,b.type(draft.part));guide.paint(g,point(b));}
+    void placeSurface(Book b,ExecutionSurface::Point hit){auto s=schema(b);auto p=s.position;if(!s.hasPosition()||hit.face<0||!draft.recipe.enabled(p.x)||!draft.recipe.enabled(p.y))return;if(s.valid(p.face)){if(!draft.recipe.enabled(p.face)&&draft.recipe[p.face]!=hit.face)return;if(draft.recipe.enabled(p.face))draft.edit(p.face,hit.face);}auto& x=s.fields[p.x];auto& y=s.fields[p.y];place(b,x.lo+hit.x*(x.hi-x.lo)/127.,y.lo+hit.y*(y.hi-y.lo)/127.);}
+    void place(Book b,double x,double y){auto s=schema(b);auto p=s.position;if(!s.hasPosition()||!draft.recipe.enabled(p.x)||!draft.recipe.enabled(p.y))return;draft.edit(p.x,x);draft.edit(p.y,y);draft.recipe.project();draft.dirty=true;}
+    template<class Build>void project(theme::Brush& g,Rect view,Book b,Build build){ensure(b);if(!sceneEdit||!schema(b).hasPosition()){guide.clear();return;}guide.begin(view,draft.part);build(guide,b.type(draft.part));guide.paint(g,point(b));}
     void legend(theme::Brush&,Book,int)const{}
     std::vector<std::string> affectedKeys(Book b)const {
         std::vector<std::string> lines;draft.affected(b,[&](int layout,int n,int part){char name[128],line[256];b.layoutName(layout,name);std::snprintf(line,sizeof line,"%s / MIDI %d / %s",name,n,partName(b,part).c_str());lines.emplace_back(line);});return lines;
@@ -78,7 +78,7 @@ struct ExecutionEditor:KeyEditor {
         if(s.valid(s.action)){const auto& f=s.fields[s.action];const char* label=f.choice(draft.recipe[s.action]);g.button({890,163,185,25},label?label:f.name);}
         int groupWidth=1035/std::max(1,s.groupCount);for(int i=0;i<s.groupCount;i++)g.button({40+i*groupWidth,194,groupWidth-8,28},s.groups[i],page==i);
         auto curves=previews(b);previewIndex=std::clamp(previewIndex,0,std::max(0,int(curves.size())-1));auto preview=curves.empty()?execution::Preview{}:curves[previewIndex];
-        if(s.position.available()){
+        if(s.hasPosition()){
             // Reuse the exact clipped chart used by the scene overlay.
             g.frame(map,well,8);auto q=point(b);auto kind=b.type(draft.part);
             int dimension=map.w-8;Rect plot{map.x+4,map.y+4,dimension,dimension};
@@ -99,7 +99,7 @@ struct ExecutionEditor:KeyEditor {
             g.arc(plot.x+int(q[play::X]*dimension/127.),plot.y+dimension-int(q[play::Y]*dimension/127.),5,0,6.28318530718,amber,3);
             g.button({40,550,310,30},"Edit on 3D instrument");graph(g,{40,589,310,110},preview);
         }else graph(g,{40,235,310,340},preview);
-        if(curves.size()>1)g.text(45,s.position.available()?704:592,"Click graph for next physical curve",muted,tiny);
+        if(curves.size()>1)g.text(45,s.hasPosition()?704:592,"Click graph for next physical curve",muted,tiny);
         auto fs=fields(b);int pages=std::max(1,(int(fs.size())+11)/12);fieldPage=std::clamp(fieldPage,0,pages-1);
         for(int row=0;row<12&&fieldPage*12+row<int(fs.size());row++){
             int f=fs[fieldPage*12+row];const auto& spec=s.fields[f];auto r=cell(row);bool enabled=draft.recipe.enabled(f);int var=spec.variation;
@@ -118,7 +118,7 @@ struct ExecutionEditor:KeyEditor {
         if(affectedPage>=0){auto rows=affectedKeys(b);affectedPage=std::clamp(affectedPage,0,std::max(0,(int(rows.size())-1)/15));g.frame({365,230,710,470},backgroundColor,10);g.text(385,258,"Shared profile assignments",teal,title);for(int j=0;j<15&&affectedPage*15+j<int(rows.size());j++)g.text(385,287+j*24,rows[affectedPage*15+j].c_str(),paper);g.button({385,655,160,30},"Previous");g.button({555,655,160,30},"Next");g.button({890,655,160,30},"Close list");}
     }
     bool scroll(int x,int y,double step,bool ctrl,bool shift,Book b){
-        if(!open()){return false;}if(affectedPage>=0){affectedPage=std::max(0,affectedPage+(step>0?-1:1));return true;}
+        if(!open()||sceneEdit){return false;}if(affectedPage>=0){affectedPage=std::max(0,affectedPage+(step>0?-1:1));return true;}
         auto s=schema(b);auto fs=fields(b);if(ctrl)for(int row=0;row<12&&fieldPage*12+row<int(fs.size());row++)if(cell(row).contains(x,y)){int f=fs[fieldPage*12+row];if(shift&&s.valid(s.fields[f].variation))f=s.fields[f].variation;if(draft.recipe.enabled(f))draft.edit(f,s.fields[f].clean(draft.recipe[f]+(step>0?1:-1)*(s.fields[f].step>0?s.fields[f].step:1)));break;}return true;
     }
     template<class Write>bool type(unsigned key,Entry& input,Book b,Write){
@@ -128,16 +128,16 @@ struct ExecutionEditor:KeyEditor {
         auto s=schema(b);input.key(key,[&](int id,float value){int f=id-fieldTag;if(s.valid(f)&&draft.recipe.enabled(f))draft.edit(f,s.fields[f].clean(value));},[](int,int){});return true;
     }
     template<class Write>bool move(int x,int y,Book b,Write){
-        if(!open()){return false;}ensure(b);auto s=schema(b);auto p=s.position;
+        if(!open()||(sceneEdit&&drag<0)){return false;}ensure(b);auto s=schema(b);auto p=s.position;
         if(drag==surfaceDrag&&guide.part==draft.part){auto hit=guide.at(x,y);if(hit.face==dragFace)placeSurface(b,hit);}
         if(drag>=200&&s.valid(drag-200)){int f=drag-200;if(draft.recipe.enabled(f))draft.edit(f,s.fields[f].clean(dragValue+(dragY-y)*(s.fields[f].hi-s.fields[f].lo)/160.));}
-        if(drag==100&&p.available()){auto& a=s.fields[p.x];auto& z=s.fields[p.y];place(b,a.lo+(a.hi-a.lo)*(x-map.x)/map.w,z.lo+(z.hi-z.lo)*(map.y+map.h-y)/map.h);}
-        if(drag==101){if(s.valid(p.xVariation))draft.edit(p.xVariation,startX+100.*(x-dragX)/map.w);if(s.valid(p.yVariation))draft.edit(p.yVariation,startY-100.*(y-dragY)/map.h);}
+        if(drag==100&&s.hasPosition()){auto& a=s.fields[p.x];auto& z=s.fields[p.y];place(b,a.lo+(a.hi-a.lo)*(x-map.x)/map.w,z.lo+(z.hi-z.lo)*(map.y+map.h-y)/map.h);}
+        if(drag==101){if(s.valid(p.xVariation)&&draft.recipe.enabled(p.xVariation))draft.edit(p.xVariation,startX+100.*(x-dragX)/map.w);if(s.valid(p.yVariation)&&draft.recipe.enabled(p.yVariation))draft.edit(p.yVariation,startY-100.*(y-dragY)/map.h);}
         return true;
     }
-    template<class Write>bool down(int x,int y,bool right,Entry& input,Book b,Write write,bool=false){
+    template<class Write>bool down(int x,int y,bool right,Entry& input,Book b,Write write,bool viewControl=false){
         if(!open()){return false;}ensure(b);auto s=schema(b);
-        if(sceneEdit){if(Rect{680,270,400,40}.contains(x,y))sceneEdit=false;else if(guide.part==draft.part&&guide.view.contains(x,y)){auto hit=guide.at(x,y);if(hit.face>=0){if(right)audition=true;else{placeSurface(b,hit);drag=surfaceDrag;dragFace=hit.face;}}}return true;}
+        if(sceneEdit){if(viewControl)return false;if(Rect{680,270,400,40}.contains(x,y))sceneEdit=false;else if(guide.part==draft.part&&guide.view.contains(x,y)){auto hit=guide.at(x,y);if(hit.face>=0){if(right)audition=true;else{placeSurface(b,hit);drag=surfaceDrag;dragFace=hit.face;}}}return true;}
         if(affectedPage>=0){if(Rect{385,655,160,30}.contains(x,y))affectedPage=std::max(0,affectedPage-1);else if(Rect{555,655,160,30}.contains(x,y))affectedPage++;else if(Rect{890,655,160,30}.contains(x,y))affectedPage=-1;return true;}
         if(cancelBox.contains(x,y)||!box.contains(x,y)){input.cancel();cancel();return true;}
         if(saveBox.contains(x,y)){input.cancel();if(draft.save(b,write))cancel();return true;}
@@ -152,9 +152,9 @@ struct ExecutionEditor:KeyEditor {
         if(Rect{605,124,90,32}.contains(x,y)){draft.copy=!draft.copy;if(draft.copy){draft.name="";editName=1;}return true;}
         if(Rect{720,124,160,32}.contains(x,y)){draft.assign(b,(draft.part+1)%std::max(1,b.slots),draft.profile);drag=-1;page=fieldPage=0;input.cancel();return true;}
         int groupWidth=1035/std::max(1,s.groupCount);for(int i=0;i<s.groupCount;i++)if(Rect{40+i*groupWidth,194,groupWidth-8,28}.contains(x,y)){page=i;fieldPage=0;input.cancel();return true;}
-        if(s.position.available()&&Rect{40,550,310,30}.contains(x,y)){sceneEdit=true;return true;}
-        if(s.position.available()&&map.contains(x,y)){if(right)audition=true;else{auto p=s.position;drag=shiftDialDrag?101:100;dragX=x;dragY=y;startX=s.valid(p.xVariation)?draft.recipe[p.xVariation]:0;startY=s.valid(p.yVariation)?draft.recipe[p.yVariation]:0;move(x,y,b,write);}return true;}
-        if((s.position.available()?Rect{40,589,310,110}:Rect{40,235,310,340}).contains(x,y)){auto curves=previews(b);if(!curves.empty())previewIndex=(previewIndex+1)%int(curves.size());return true;}
+        if(s.hasPosition()&&Rect{40,550,310,30}.contains(x,y)){sceneEdit=true;return true;}
+        if(s.hasPosition()&&map.contains(x,y)){if(right)audition=true;else{auto p=s.position;drag=shiftDialDrag?101:100;dragX=x;dragY=y;startX=s.valid(p.xVariation)?draft.recipe[p.xVariation]:0;startY=s.valid(p.yVariation)?draft.recipe[p.yVariation]:0;move(x,y,b,write);}return true;}
+        if((s.hasPosition()?Rect{40,589,310,110}:Rect{40,235,310,340}).contains(x,y)){auto curves=previews(b);if(!curves.empty())previewIndex=(previewIndex+1)%int(curves.size());return true;}
         auto fs=fields(b);if(Rect{385,676,100,25}.contains(x,y)){fieldPage=std::max(0,fieldPage-1);return true;}if(Rect{490,676,100,25}.contains(x,y)){fieldPage=std::min((int(fs.size())-1)/12,fieldPage+1);return true;}
         for(int row=0;row<12&&fieldPage*12+row<int(fs.size());row++)if(cell(row).contains(x,y)){
             int f=fs[fieldPage*12+row],var=s.fields[f].variation;auto r=cell(row);

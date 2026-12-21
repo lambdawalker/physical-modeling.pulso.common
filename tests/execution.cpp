@@ -15,8 +15,9 @@ inline constexpr execution::Spec specs[]={
     {"Speed","m/s",-2,2,.5,2,"speed",.1}};
 struct Recipe {
     double values[8]{64,64,0,0,100,0,0,.5};
+    bool positionEnabled=true;
     double operator[](int f)const{return values[f];}
-    bool enabled(int f)const{return f!=4||values[6]!=0;}
+    bool enabled(int f)const{return f<4?positionEnabled:f!=4||values[6]!=0;}
     void set(int f,double v){if(f>=0&&f<8)values[f]=specs[f].clean(v);}
     void project(){values[0]=std::clamp(values[0],0.,127.);values[1]=std::clamp(values[1],0.,127.);}
 };
@@ -68,6 +69,8 @@ int main(){
     // 3D picking writes only the selected visible face, never the saved bank.
     editor.draft.assign(book,0,0);editor.sceneEdit=true;editor.guide.begin({10,10,2,2},0);editor.guide.pixels[0].p={100,90,0};editor.down(10,10,false,input,book,write);assert(editor.drag==ui::KeyEditor::surfaceDrag);assert(editor.draft.recipe[0]==100&&writes==8);
     editor.guide.pixels[1].p={10,20,1};editor.move(11,10,book,write);assert(editor.draft.recipe[0]==100);
+    editor.drag=-1;assert(!editor.move(11,10,book,write));assert(!editor.scroll(10,10,1,false,false,book));assert(!editor.down(10,10,false,input,book,write,true));
+    editor.draft.recipe.positionEnabled=false;editor.place(book,12,13);assert(editor.draft.recipe[0]==100);editor.drag=101;editor.move(30,30,book,write);assert(editor.draft.recipe[2]==0);editor.drag=-1;
     editor.down(10,10,true,input,book,write);assert(editor.audition);editor.cancel();assert(!editor.audition&&!editor.sceneEdit);
     assert(std::abs(specs[7].clean(.36)-.4)<1e-12);assert(specs[7].clean(std::numeric_limits<double>::quiet_NaN())==.5);
     std::string text;for(int n=0;n<8;n++)execution::nameWord(text,n,n==0?0x636261:0);assert(text=="abc");assert(execution::validName(text));assert(!execution::validName(""));
@@ -81,5 +84,6 @@ int main(){
     command(20,36);assert(editor.draft.recipe[4]==101);command(21,1,47);assert(editor.draft.part==1&&editor.draft.profile==47);
     command(24,7,.36);assert(std::abs(editor.draft.recipe[7]-.4)<1e-12);command(26,1,0);command(27,0,0x636261);for(int i=1;i<8;i++)command(27,i,0);assert(editor.draft.name=="abc");
     command(29);assert(!editor.open()&&writes==16);command(20,128);assert(!editor.open());
+    execution::Schema malformed{specs,8,groups,3,{99,100}};assert(!malformed.hasPosition());
     execution::WritePlan plan;plan(4,7);assert(writes==16);plan.commit(write);assert(writes==17);
 }
