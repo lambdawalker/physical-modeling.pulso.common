@@ -3,8 +3,8 @@
 .pulso-product{background:#111416;--teal:#44dec8;--amber:#ffc477;--paper:#e3e2e6;--well:#0c0f11;--muted:#929b9d}
 .pulso-product *{box-sizing:border-box}
 .pulso-product [hidden]{display:none!important}
-.pulso-product button,.pulso-product select,.pulso-product input{font:inherit;color:inherit}
-.pulso-product button,.pulso-product select{border:1px solid #353b3e;border-radius:5px;background:#242a2d;padding:7px 10px;min-height:30px}
+.pulso-product :where(button,select,input){font:inherit;color:inherit}
+.pulso-product :where(button,select){border:1px solid #353b3e;border-radius:5px;background:#242a2d;padding:7px 10px;min-height:30px}
 .pulso-product button{cursor:pointer}
 .pulso-product button:hover{border-color:#6a7c7c}
 .pulso-product button[aria-pressed=true],.pulso-product button[aria-selected=true]{background:var(--teal);border-color:var(--teal);color:#0c3332}
@@ -35,8 +35,6 @@
 .learn-banner{padding:8px;background:#203c37;color:var(--teal);font-size:12px}
 @media(max-width:520px){
 .pulso-product{padding:6px}
-.pulso-product .knob-title{font-size:11px}
-.pulso-product .knob{padding:9px 0}
 .aim-panel{grid-template-columns:90px minmax(100px,1fr) 90px;align-items:center}
 .aim-panel select{grid-column:1;grid-row:1}
 .aim-map{grid-column:2;grid-row:1/3;max-height:110px}

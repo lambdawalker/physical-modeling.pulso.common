@@ -70,41 +70,63 @@ Chispa, Semilla and Surco retain their native distinction between transient MIDI
 overrides and saved knob values; a CC can affect the sound without rewriting
 the saved value.
 
-The default layout on portrait phones uses two columns, four cards per page, a compact foldable 3D
-stage and a bottom piano with octave buttons. Camera controls open from the
-stage's Camera menu. Preset files, WAV import, full screen and rendering
-metrics live under **More**. The piano hides while editing a numeric field so
-it does not compete with the phone keyboard. Desktop retains 12 cards per page.
-Rotating or resizing the screen updates the bank without recreating audio.
+All seven products use the shared instrument frame in
+[`instrument-layout.js`](../web/instrument-layout.js) and its stylesheet.
+In landscape, the stage and controls have aligned edges and equal heights.
+Drag the vertical divider to change their width ratio and the horizontal divider
+to change their height; focused dividers support arrow keys, Home and End.
+Double-click a divider to restore its default. Dimensions and collapse state are
+saved per instrument. Collapsing the stage gives the controls the full row;
+the restore button stays in the controls heading and the performance map remains
+available. These changes preserve the current audio node and parameter values.
 
-Foundry supplies its own responsive layout: a profile selector and bell strip,
-resizable stage and controls in landscape, and stacked sections in portrait.
-Collapsing 3D expands the controls; in portrait it also hides the adjacent
-performance dock. The piano remains available. Hidden or offscreen WebGL scenes
-pause drawing while MIDI, parameter updates and audio continue.
+Portrait layouts stack the panels. Wider portrait screens place the performance
+map beside the stage; narrow phones give the stage the full width and place the
+map above the piano. The same map instance moves between hosts. Preset files,
+WAV import, full screen and rendering metrics live under **More**. The stage's
+Camera controls disclosure uses the shared button/icon set. Hidden or offscreen
+WebGL stages pause drawing while MIDI, parameter updates and audio continue.
 
-Products can provide `web/product-editor.js` (a default mount function) and
-`web/product-*.css`/`.js` assets. The builder copies those assets and supplies a
-null mount for products using the default editor. Product browser adapters can
-override `browserLayout` and `browserAction` to expose native profile, selection
-and audition behavior through the shared bridge. Keep instrument parameter
-policy in the product and reuse the shared knob, CC, piano and native scene
-modules. A product's optional `web/test-layout.cjs` runs in the browser CI job.
+The HTML editor exposes grouped native panels, profile editing, recording/FX,
+player controls, inspection graphs and library workflows supplied by each
+instrument. The knob area scrolls without pagination. Search covers parameter
+names and categories in the current slot or all active slots; internal storage,
+meters and retired controls remain excluded. Native-owned slot names and preset
+codes update even when an unselected slot changes through host automation.
+Products with a fixed instrument count omit add/remove controls.
 
-The HTML piano uses the native instrument's pitches, stroke symbols, computer
-shortcuts, phrase keys and instrument colors. Dim keys are unassigned; **+**
-adds a part only where the native editor supports it. Swipe to scroll without
-sounding keys. Hover the piano or 3D scene to play with the computer keyboard;
-text, value and CC editing take priority. Leaving the play area releases held
-computer keys. Keyboard navigation can also focus either play area.
+### Reusable presentation components
 
-The view also provides searchable
-parameter groups, a touch piano and camera buttons. It fits narrow screens.
-At most 12 control cards are mounted at once, including for instruments
-with thousands of mapping parameters. All exposed writable parameters can be
-found using search or All. Enum parameters currently show numeric IDs; full
-native profile pickers, pattern editing, execution-map editing and the kit
-Library remain available in Native UI.
+- `workspaceMarkup`, `slotBankMarkup` and `mountInstrumentLayout` own the frame,
+  splitters, collapse/restore, slot cards, responsive dock placement and persisted
+  geometry. Products supply panel content, native slot descriptors and actions;
+  they do not override component dimensions in a product stylesheet.
+- `createKnob` and `instrument-controls.css` own concentric/single knob artwork,
+  hit targets, typed readouts, CC badges, pointer capture and keyboard/wheel
+  interaction. Main panels and execution editors use the same widget. A profile
+  adapter can read/write a draft rather than a host parameter without copying
+  the drawing or interaction code.
+- `icons.js` supplies inline SVG symbols, including the shared Foundry vocabulary.
+  `createButton` and `panelUI` supply accessible buttons and structured-panel
+  helpers. Products provide labels and behavior rather than another icon table
+  or control implementation.
+- `surface-pad.js`, `piano.js`, CC assignment, search, studio and recording panels,
+  and the native scene bridge remain shared components. Instrument-specific
+  parameter policy, physical surfaces and execution schemas stay native-owned.
+
+Products may provide `web/product-editor.js` and `web/product-*.css`/`.js` assets;
+the builder copies them alongside Common's modules. The generic adapter is
+`mountInstrument` in `instrument-editor.js`. Specialized adapters such as
+Foundry compose the same frame and controls. Browser adapters expose current
+native layout/actions; `layout.slots` contains active `{name, code}` descriptors
+and `layout.camera` supplies supported view-mode states.
+
+The HTML piano uses the native pitches, stroke symbols, computer shortcuts,
+phrase keys and instrument colors. Dim keys are unassigned; **+** adds a part
+only where the native editor supports it. Swipe to scroll without sounding keys.
+Hover the piano or 3D scene to play with the computer keyboard; text, value and CC
+editing take priority. Leaving the play area releases held computer keys.
+Ctrl-click a key, or hold it on touch, to edit its execution profile.
 
 Art still generates and projects the instrument mesh in C++. The browser
 uploads its packed vertices to WebGL 2, falling back to WebGL 1, and draws
@@ -142,6 +164,14 @@ routing, desktop drag-and-drop and offline/PWA installation are not provided.
 
 ## Verification
 
+- `test-controls.cjs`: shared knob touch capture, independent value/variation
+  gestures, numeric entry, CC assignment, disabled controls, target geometry and
+  action-button disposal.
+
+- `test-instrument-layout.cjs`: aligned panel bounds, pointer/keyboard resizing,
+  native slot cards, collapse/restore, preference persistence and responsive
+  desktop/landscape/tablet/phone layouts. Common CI also runs its standalone
+  component fixture; each product runs the same contract against its real UI.
 - `node tools/web/test-editor.cjs /path/to/web/Product`: real Chromium native
   keyboard/surface sound, rendered pixels, orbit, HTML controls, unchanged
   audio node/settings across view switches, mobile width and GPU-loss fallback.

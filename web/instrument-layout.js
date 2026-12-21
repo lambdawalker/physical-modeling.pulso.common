@@ -2,6 +2,7 @@
 // Shared instrument frame. Products supply content and native-owned slot data;
 // panel geometry, collapse, splitters and persistence have one implementation.
 import {icon} from './icons.js';
+import {createButton} from './panel-ui.js';
 
 const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(value,min,max)=>Math.min(max,Math.max(min,value));
@@ -11,7 +12,9 @@ export function slotBankMarkup({noun='instrument',plural='instruments'}={}){
  return `<div class="slot-bank"><button class="slots-back" aria-label="Previous ${escape(plural)}" title="Previous ${escape(plural)}">${icon('chevron_left')}</button><div class="slot-strip" role="group" aria-label="${escape(plural)}"></div><button class="slots-forward" aria-label="Next ${escape(plural)}" title="Next ${escape(plural)}">${icon('chevron_right')}</button></div>`;
 }
 
-export function workspaceMarkup({modes='',actions='',tools='',camera='',heading='',content='',caption='',hint='Middle-drag to orbit · Shift to pan · wheel to zoom'}={}){
+const cameraControls=()=>`<button data-orbit="-30" aria-label="Orbit left" title="Orbit left">${icon('rotate_left')}<span>Orbit left</span></button><button data-orbit="30" aria-label="Orbit right" title="Orbit right">${icon('rotate_right')}<span>Orbit right</span></button><button data-zoom="1" aria-label="Zoom in" title="Zoom in">${icon('zoom_in')}<span>Zoom in</span></button><button data-zoom="-1" aria-label="Zoom out" title="Zoom out">${icon('zoom_out')}<span>Zoom out</span></button>`;
+
+export function workspaceMarkup({modes='',actions='',tools='',camera=cameraControls(),heading='',content='',caption='',hint='Middle-drag to orbit · Shift to pan · wheel to zoom'}={}){
  return `<div class="instrument-workspace">
   <div class="stage-zone"><details class="stage-panel" open>
    <summary aria-label="Collapse 3D view" title="Collapse 3D view">${icon('deployed_code')}</summary>
@@ -85,8 +88,8 @@ export function mountInstrumentLayout(root,{storageKey,legacyKeys=[],onVisibilit
   selectSlot=onSelect;const visible=Math.min(max,count+(canAdd?2:0)),signature=JSON.stringify([slots,count,max,selected,noun,canAdd]);
   if(signature===slotsSignature)return;slotsSignature=signature;strip.replaceChildren();
   for(let i=0;i<visible;i++){
-   const slot=i<count?slots[i]:null,b=document.createElement('button'),number=document.createElement('span'),label=document.createElement('strong');
-   b.className='slot-card';b.dataset.slot=i;b.setAttribute('aria-pressed',String(i===selected));
+   const slot=i<count?slots[i]:null,b=createButton('',null,{className:'slot-card'}),number=document.createElement('span'),label=document.createElement('strong');
+   b.dataset.slot=i;b.setAttribute('aria-pressed',String(i===selected));
    const name=slot?.name||`${noun} ${i+1}`;b.setAttribute('aria-label',i<count?`Select ${noun} ${i+1}: ${name}`:`Add ${noun} ${i+1}`);b.title=i<count?name:`Add ${noun} ${i+1}`;
    number.className='slot-number';number.textContent=String(i+1).padStart(2,'0');label.className='slot-name';label.textContent=i<count?(slot?.code||name):'+';b.append(number,label);strip.append(b);
   }

@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Small DOM helpers for shared structured panels. No parameter state.
+export function createButton(text,onClick,{className='',label,title,signal}={}){
+ const button=document.createElement('button');button.type='button';button.className=className;button.textContent=text;
+ if(label!==undefined)button.setAttribute('aria-label',label);if(title!==undefined)button.title=title;
+ if(onClick)button.addEventListener('click',onClick,signal?{signal}:{});return button;
+}
 export function panelUI(host,{info,get,set,knob,clearKnobs}){
  let abort=new AbortController();
  const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
  const on=(e,type,fn,options={})=>e.addEventListener(type,fn,{...options,signal:abort.signal});
- const button=(text,fn,cls='')=>{const b=el('button',cls,text);b.type='button';on(b,'click',fn);return b;};
+ const button=(text,fn,cls='')=>createButton(text,fn,{className:cls,signal:abort.signal});
  const row=(cls='studio-row')=>el('div',cls),note=text=>el('p','studio-note',text);
  function toggle(id,label){const b=button(label,()=>set(id,get(id)?0:1));b.dataset.toggle=id;return b;}
  function select(label,options,read,write){const wrap=el('label','studio-choice'),input=el('select');input.setAttribute('aria-label',label);for(const [value,text]of options)input.add(new Option(text,String(value)));wrap.append(el('span','',label),input);on(input,'change',()=>write(Number(input.value)));input.readPanelValue=read;return wrap;}

@@ -15,16 +15,17 @@ export function valueDecimals(step){
  return 6;
 }
 export function createKnob({id,depth,info,get,set,register,cc}){
- const card=document.createElement('article');card.className='knob';card.dataset.base=id;
+ depth=depth!==id&&info[depth]?depth:null;
+ const card=document.createElement('article');card.className='knob pulso-knob';card.dataset.base=id;
  const title=document.createElement('span');title.className='knob-title';title.textContent=info[id].label;
  const face=document.createElement('div');face.className=depth?'concentric':'knob-face';
  const readouts=document.createElement('div');readouts.className='knob-readouts';
  const assignments=document.createElement('div');assignments.className='knob-assignments';
  function control(parameter,outer){
-  const p=info[parameter],dial=document.createElement('button');dial.type='button';dial.className='dial'+(depth?(outer?' dial-outer':' dial-inner'):'');
+  const p=info[parameter],dial=document.createElement('button');dial.type='button';dial.className='dial '+(outer?'dial-outer':'dial-inner');
   dial.dataset.parameter=parameter;dial.setAttribute('role','slider');dial.setAttribute('aria-label',p.label);dial.setAttribute('aria-valuemin',p.minValue);dial.setAttribute('aria-valuemax',p.maxValue);
   let arc;
-  {dial.innerHTML='<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ring-track" cx="50" cy="50" r="43" pathLength="100"/><circle class="ring-value" cx="50" cy="50" r="43" pathLength="100"/></svg>';arc=dial.querySelector('.ring-value');if(!outer){dial.insertAdjacentHTML('beforeend','<span class="dial-hub"></span><span class="dial-pointer"></span>');}}
+  {const size=outer?56:34,center=size/2,radius=outer?24:15.5;dial.innerHTML=`<svg viewBox="0 0 ${size} ${size}" aria-hidden="true" focusable="false"><circle class="ring-track" cx="${center}" cy="${center}" r="${radius}" pathLength="100"/><circle class="ring-value" cx="${center}" cy="${center}" r="${radius}" pathLength="100"/>${outer?'<polygon class="variation-needle" points="28,7 26,10.5 30,10.5"/>':''}</svg>`;arc=dial.querySelector('.ring-value');if(!outer){dial.insertAdjacentHTML('beforeend','<span class="dial-hub"></span><span class="dial-pointer"></span>');}}
   const label=document.createElement('div');label.className=outer?'variation-readout':'base-readout';
   const caption=document.createElement('small');caption.textContent=outer?'Variation ± %':p.units?`Value · ${p.units}`:'Value';
   const input=document.createElement('input');input.type='number';input.min=p.minValue;input.max=p.maxValue;input.step=p.discreteStep||'any';input.setAttribute('aria-label',p.label+' value');input.dataset.parameter=parameter;
@@ -45,14 +46,14 @@ export function createKnob({id,depth,info,get,set,register,cc}){
    if(arc)arc.style.strokeDasharray=`${t*75} 100`;
   },cancel:release};
   register(parameter,widget);
-  dial.onpointerdown=e=>{if(e.button!==0||pointer!==null)return;e.preventDefault();dial.focus({preventScroll:true});pointer=e.pointerId;origin=e.clientY;dragParameter=!outer&&depth&&e.shiftKey?depth:parameter;dragInfo=info[dragParameter];start=get(dragParameter)??dragInfo.defaultValue;card.classList.toggle('shift-variation',dragParameter!==parameter);dial.setPointerCapture(pointer);};
+  dial.onpointerdown=e=>{if(e.button!==0||pointer!==null||dial.disabled||card.classList.contains('control-inactive'))return;e.preventDefault();dial.focus({preventScroll:true});pointer=e.pointerId;origin=e.clientY;dragParameter=!outer&&depth&&e.shiftKey?depth:parameter;dragInfo=info[dragParameter];start=get(dragParameter)??dragInfo.defaultValue;card.classList.toggle('shift-variation',dragParameter!==parameter);dial.setPointerCapture(pointer);};
   dial.onpointermove=e=>{if(e.pointerId===pointer)set(dragParameter,start+(origin-e.clientY)*(dragInfo.maxValue-dragInfo.minValue)/160);};
   for(const type of ['pointerup','pointercancel','lostpointercapture'])dial['on'+type]=e=>{if(e.pointerId===pointer)release();};
   dial.onblur=release;
-  dial.oncontextmenu=e=>{e.preventDefault();release();set(parameter,outer?0:p.defaultValue);};
-  dial.onkeydown=e=>{const step=p.discreteStep||(p.maxValue-p.minValue)/100;if(['ArrowUp','ArrowRight','ArrowDown','ArrowLeft','Home','End'].includes(e.key)){e.preventDefault();set(parameter,e.key==='Home'?p.minValue:e.key==='End'?p.maxValue:(get(parameter)??p.defaultValue)+(['ArrowUp','ArrowRight'].includes(e.key)?step:-step));}};
+  dial.oncontextmenu=e=>{e.preventDefault();release();if(!dial.disabled&&!card.classList.contains('control-inactive'))set(parameter,outer?0:p.defaultValue);};
+  dial.onkeydown=e=>{if(dial.disabled||card.classList.contains('control-inactive'))return;const key=!outer&&depth&&e.shiftKey?depth:parameter,q=info[key],step=q.discreteStep||(q.maxValue-q.minValue)/100;if(['ArrowUp','ArrowRight','ArrowDown','ArrowLeft','Home','End'].includes(e.key)){e.preventDefault();set(key,e.key==='Home'?q.minValue:e.key==='End'?q.maxValue:(get(key)??q.defaultValue)+(['ArrowUp','ArrowRight'].includes(e.key)?step:-step));}};
   input.onchange=()=>{if(Number.isFinite(input.valueAsNumber))set(parameter,input.valueAsNumber);else input.value=get(parameter);};
-  input.onkeydown=e=>{if(e.key==='Enter')input.blur();else if(e.key==='Escape'){e.preventDefault();input.value=get(parameter);input.blur();}};
+  input.onkeydown=e=>{if(e.key==='Enter')input.blur();else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();input.value=get(parameter);input.blur();}};
   widget.update(get(parameter));
  }
  // Paint the outer hit target behind the center. Pointer capture keeps a
@@ -60,5 +61,7 @@ export function createKnob({id,depth,info,get,set,register,cc}){
  if(depth)control(depth,true);control(id,false);
  // Read the base first, while preserving the outer-first painting order.
  if(depth){readouts.prepend(readouts.lastChild);assignments.prepend(assignments.lastChild);}
- card.append(title,assignments,face,readouts);return card;
+ card.append(title,assignments,face,readouts);
+ card.addEventListener('wheel',e=>{if(!e.ctrlKey||!e.deltaY)return;e.stopPropagation();if(card.classList.contains('control-inactive'))return;const key=e.shiftKey?depth:id,q=info[key],dial=key===depth?face.querySelector('.dial-outer'):face.querySelector('.dial:not(.dial-outer)');if(!q||dial?.disabled)return;e.preventDefault();set(key,(get(key)??q.defaultValue)-Math.sign(e.deltaY)*(q.discreteStep||(q.maxValue-q.minValue)/100));},{passive:false});
+ return card;
 }

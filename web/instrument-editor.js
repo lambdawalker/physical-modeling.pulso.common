@@ -10,6 +10,7 @@ import {mountStudio} from './studio-panel.js';
 import {mountRecording} from './recording-panel.js';
 import {mountSurfacePad} from './surface-pad.js';
 import {icon} from './icons.js';
+import {createButton} from './panel-ui.js';
 import {workspaceMarkup,slotBankMarkup,mountInstrumentLayout,loadInstrumentLayoutStyles} from './instrument-layout.js';
 
 // The product exports native catalog/actions; this shell owns layout and ergonomics.
@@ -34,7 +35,6 @@ export async function mountInstrument(plugin,root,options={},config={}){
   modes:`<button data-command="vibration" title="Vibration" aria-label="Vibration" aria-pressed="false">${icon('graphic_eq')}</button><button data-command="hands" title="Hands" aria-label="Hands" aria-pressed="false">${icon('pan_tool')}</button>`,
   actions:`<button data-group="Microphones" title="Microphones">${icon('mic')}<span>Mic</span></button><button data-group="FX" title="Effects">${icon('tune')}<span>FX</span></button><button data-group="Studio" title="Instrument model">${icon('model')}<span>Model</span></button><button data-group="Outputs" title="Inputs and outputs">${icon('cable')}<span>I/O</span></button>`,
   tools:`<button data-command="focus" class="focus-drum" aria-label="Focus instrument" title="Focus instrument" aria-pressed="false">${icon('center_focus_strong')}</button><button data-command="reset" title="Reset camera" aria-label="Reset camera">${icon('restart_alt')}</button>`,
-  camera:`<button data-orbit="-30" aria-label="Orbit left" title="Orbit left">${icon('rotate_left')}</button><button data-orbit="30" aria-label="Orbit right" title="Orbit right">${icon('rotate_right')}</button><button data-zoom="1" aria-label="Zoom in" title="Zoom in">${icon('zoom_in')}</button><button data-zoom="-1" aria-label="Zoom out" title="Zoom out">${icon('zoom_out')}</button>`,
   heading:`<h2>All</h2><span class="breadcrumb-divider">/</span><span class="current-slot">DRUM 1</span><label class="search-label"><span class="sr-only">Find a parameter</span>${icon('search')}<input type="search" placeholder="Search knobs…" aria-label="Find a parameter"></label><button class="search-scope" aria-label="Search all slots" aria-pressed="false">Current</button><button class="clear-search" aria-label="Clear knob search" disabled>×</button>`,
   content:`<p class="learn-banner" hidden></p><p class="search-feedback" role="status" hidden></p><div class="knobs control-grid"></div><section class="studio-panel" aria-label="Studio" hidden></section><section class="studio-panel recording-panel" aria-label="Mic and FX" hidden></section><section class="studio-panel workbench-panel" aria-label="Instrument tools" hidden></section><div class="group-actions"></div>`
  })}
@@ -82,7 +82,7 @@ export async function mountInstrument(plugin,root,options={},config={}){
   $('.search-feedback').hidden=!searching;$('.search-feedback').textContent=`${matches.length} controls · ${all?`all active ${plural}`:`current ${noun}`}`;
   for(const b of $('.instrument-tabs').children)b.setAttribute('aria-pressed',String(!searching&&b.textContent===category));update();
  }
- for(const name of tabs){const b=document.createElement('button');b.textContent=name;on(b,'click',()=>choose(name));$('.instrument-tabs').append(b);}
+ for(const name of tabs)$('.instrument-tabs').append(createButton(name,()=>choose(name),{signal:abort.signal}));
  const panelOptions=bank=>({info,get,set,knob:id=>knob(id,bank),clearKnobs:()=>cancel(bank),action,choose,editor:()=>view.editor,report,noun,choices:()=>layout?.catalog.choices||{}});
  studio=mountStudio($('.studio-panel'),{...panelOptions(banks[1]),request:(...args)=>node.editorRequest(...args),refresh:()=>view.update(),bodyLinks:[[`${title} construction`,'Body']],contactLinks:[['Edit execution profile','Execution']],contactTitle:'Execution',contactText:'Playing motion and contact belong to each key’s execution profile. Construction and material settings belong to the instrument.',...config.studio});
  cleanup.push(()=>studio.dispose());recording=mountRecording($('.recording-panel'),panelOptions(banks[2]));cleanup.push(()=>recording.dispose());workbench=config.mountWorkbench?.($('.workbench-panel'),panelOptions(banks[3]));cleanup.push(()=>workbench?.dispose());
