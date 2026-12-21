@@ -219,8 +219,39 @@ static void checkSharedModelPresentation(){
     for(auto [id,v]:writes){(void)v;assert(id<1800);}
     writes.clear();panel.recordingPreset(mic,-1,[&](int id,float v){writes[id]=v;});assert(writes.empty());
 }
+static void checkPhysicalMicProjection(){
+    namespace ac=pm::acoustic;namespace md=pm::model;
+    pm::ui::StudioPanel panel{600,{14,125,600,370},false,.4f,2.f,md::bell,1800};
+    panel.options.instrumentOwned=true;
+    struct Rig {struct Vec{float x=0,y=0,z=0;};struct Pickup{Vec position,axis,across;int pattern=0,model=0;bool active=false;}pickup[2];} rig;
+    const ac::Vec half{18,8,6};auto& s=panel.values.slot[0];
+    panel.options.set(md::sources,0);s[polarA]=s[polarB]=0;
+    panel.placePhysical(rig,0,21,24,1,half,10);
+    assert(!rig.pickup[0].active&&!rig.pickup[1].active);
+    s[polarB]=ac::cardioid;panel.placePhysical(rig,0,21,24,1,half,10);
+    assert(!rig.pickup[0].active&&rig.pickup[1].active); // B alone leaves Classic A intact.
+    panel.options.set(md::sources,1);s[polarB]=0;
+    panel.placePhysical(rig,0,21,24,1,half,10);
+    assert(rig.pickup[0].active&&rig.pickup[0].pattern==ac::omni&&!rig.pickup[1].active);
+    for(double units:{1./9.5,1.,10.})for(float distance:{3.f,24.f,150.f})
+    for(float azimuth:{-150.f,0.f,75.f})for(float elevation:{-70.f,0.f,65.f}){
+        s[polarA]=s[polarB]=ac::cardioid;s[azA]=s[azB]=azimuth;s[elA]=s[elB]=elevation;
+        s[cmB]=distance;s[angleB]=21;s[backB]=1;
+        const auto before=panel.values;
+        panel.placePhysical(rig,0,21,distance,1,half,units);
+        for(int j=0;j<2;++j){
+            ac::Capsule capsule(panel.values.place(0,j!=0),21);
+            const auto expected=capsule.radial*(capsule.surface(half)+distance);
+            const auto actual=rig.pickup[j].position;
+            assert(std::abs(actual.x/units-expected.x)<3e-5&&std::abs(actual.y/units-expected.y)<3e-5&&std::abs(actual.z/units-expected.z)<3e-5);
+            const auto axis=rig.pickup[j].axis;
+            assert(std::abs(axis.x-capsule.back.x)<1e-6&&std::abs(axis.y-capsule.back.y)<1e-6&&std::abs(axis.z-capsule.back.z)<1e-6);
+        }
+        assert(std::equal(&before.slot[0][0],&before.slot[0][0]+localCount,&panel.values.slot[0][0]));
+    }
+}
 int main(){
-    checkRoom();checkStudioEditor();checkSharedModelPresentation();
+    checkRoom();checkStudioEditor();checkSharedModelPresentation();checkPhysicalMicProjection();
     Settings f;
     f.set(feedback,1000);assert(f.get(feedback)==82);
     f.set(tone,std::numeric_limits<float>::quiet_NaN());assert(f.get(tone)==0);

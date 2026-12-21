@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <mutex>
 #include <bgfx/bgfx.h>
@@ -105,11 +106,17 @@ public:
         bgfx::TransientVertexBuffer buffer;
         bgfx::allocTransientVertexBuffer(&buffer,count,layout);
         auto dst=reinterpret_cast<Vertex*>(buffer.data);
+        // Software picking accepts z<0. Extend only the GPU near plane while
+        // retaining z>=1 as the far cutoff and leaving the source mesh intact.
+        float nearDepth=0;
+        for(const auto& v:mesh.triangles)if(std::isfinite(v.z))nearDepth=std::min(nearDepth,v.z);
+        if(nearDepth<0)nearDepth-=std::max(1.f,std::abs(nearDepth))*1.e-5f;
         unsigned opaque=0;
         for(int overlay=0;overlay<2;overlay++)for(auto v:mesh.triangles){
             if(((v.color>>24)==48)!=overlay)continue;
             opaque+=!overlay;
             v.x*=2.f/W; v.y*=2.f/H;
+            v.z=(v.z-nearDepth)/(1.f-nearDepth);
             *dst++=Vertex{v.x,v.y,v.z,v.color};
         }
         bgfx::setViewFrameBuffer(0,target);

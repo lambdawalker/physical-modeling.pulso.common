@@ -92,23 +92,36 @@ struct StudioPanel {
     // Pulling on its trackball moves the physical capsule in local 3D.
     template<class Rig>
     void place(Rig& rig,int index,float primaryAngle,float cm,int model,acoustic::Vec half,
-               double units,double clearance)const{
+               double units,double clearance,bool physicalDistance=false)const{
         auto s=values.slot[index];
         for(int j=0;j<2;++j){
             auto p=values.place(index,j!=0);
             auto& proxy=rig.pickup[j];proxy.active=p.type()!=0;
             if constexpr(requires { proxy.pattern; }){
-                proxy.pattern=(options.instrumentOwned||options.enabled(pm::model::polar))?(j?p.type():std::max(1,p.type())):0;
+                if(physicalDistance){
+                    proxy.pattern=p.type();
+                    if(!j&&options.enabled(pm::model::sources))proxy.pattern=std::max(1,p.type());
+                }else proxy.pattern=(options.instrumentOwned||options.enabled(pm::model::polar))?(j?p.type():std::max(1,p.type())):0;
                 proxy.active|=proxy.pattern!=0;
             }
+            if(physicalDistance&&!j)proxy.active|=options.enabled(pm::model::sources);
             if(!proxy.active)continue;
             acoustic::Capsule c(p,j?s[fx::angleB]:primaryAngle);
-            double radius=c.surface(half)*units+clearance*(.30+.25*std::log((j?s[fx::cmB]:cm)/3.));
+            double distance=j?s[fx::cmB]:cm;
+            double radius=physicalDistance?(c.surface(half)+distance)*units:
+                c.surface(half)*units+clearance*(.30+.25*std::log(distance/3.));
             auto convert=[](auto v){return decltype(proxy.axis){float(v.x),float(v.y),float(v.z)};};
             proxy.position=convert(c.radial*radius);
             proxy.axis=convert(c.back);proxy.across=convert(c.across);
             proxy.model=j?int(s[fx::modelB]):model;
         }
+    }
+    // half is the DSP envelope in centimetres; units converts centimetres to
+    // the renderer's local coordinates. The rig origin must match that envelope.
+    template<class Rig>
+    void placePhysical(Rig& rig,int index,float primaryAngle,float cm,int model,
+                       acoustic::Vec half,double units)const{
+        place(rig,index,primaryAngle,cm,model,half,units,0,true);
     }
     RecordingPreset capture(const MicStrip& m)const{
         RecordingPreset snap;

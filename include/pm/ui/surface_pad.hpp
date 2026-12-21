@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+#include "surface_map.hpp"
+#include "controls.hpp"
+namespace pm::ui {
+// Callback-only local audition/draft widget. It never owns host parameter IDs.
+struct SurfacePad {
+    enum Event {Position,Face,Variation,Rotation,Shape,Audition};
+    struct State {execution::Surface geometry{};int face=0,count=1;double x=64,y=64,vx=0,vy=0,rotation=0;bool rectangle=false;};
+    Rect box{};bool physical=true,settings=false;
+    int drag=-1,originX=0,originY=0;double originA=0,originB=0;
+    Rect plot()const {int size=std::max(1,std::min(box.w-80,box.h-4));return {box.x+(box.w-size)/2,box.y+(box.h-size)/2,size,size};}
+    Rect tool(int i)const{return {box.x,box.y+i*34,30,30};}
+    Rect face(int i)const{return {box.x+box.w-30,box.y+i*34,30,30};}
+    Rect hitButton()const{return {box.x+box.w-30,box.y+box.h-30,30,30};}
+    Rect popup()const{return {box.x+34,box.y+6,std::max(120,box.w-68),118};}
+    Rect closeBox()const{auto r=popup();return {r.x+r.w-22,r.y+3,18,18};}
+    Dial dial(int i)const{auto r=popup();int w=r.w/3;return {{r.x+i*w+(w-42)/2,r.y+28,42,42},{r.x+i*w,r.y+78,w,24},{}};}
+    void paint(theme::Brush& g,const State& s)const {
+        using namespace theme;auto p=plot();SurfaceMap map{s.geometry,physical};
+        double a=s.rotation*.017453292519943295,c=std::cos(a),sn=std::sin(a);
+        for(int y=0;y<p.h;y++){
+            int start=0;unsigned last=0;
+            for(int x=0;x<=p.w;x++){
+                unsigned color=0;double u=x/double(std::max(1,p.w-1)),v=1-y/double(std::max(1,p.h-1));
+                if(x<p.w&&map.contains(u,v)){
+                    auto q=map.inverse(u,v);double dx=q.x-s.x/127,dy=q.y-s.y/127;if(physical&&s.geometry.shape==execution::SurfaceShape::annulus)dx-=std::round(dx);
+                    double rx=s.vx*.01,ry=s.vy*.01,px=dx*c+dy*sn,py=dy*c-dx*sn;
+                    bool varied=rx>0&&ry>0&&(s.rectangle?std::max(std::abs(px)/rx,std::abs(py)/ry)<=1:px*px/(rx*rx)+py*py/(ry*ry)<=1);
+                    double e=1./std::max(1,p.w-1);bool edgePixel=!map.contains(u-e,v)||!map.contains(u+e,v)||!map.contains(u,v-e)||!map.contains(u,v+e);
+                    bool grid=(q.x>0&&q.x<1&&std::abs(q.x*4-std::round(q.x*4))<2./p.w)||(q.y>0&&q.y<1&&std::abs(q.y*4-std::round(q.y*4))<2./p.h);color=edgePixel?edge:varied?0x20695e:grid?0x333b3b:well;
+                }
+                if(color!=last){if(last)g.fill({p.x+start,p.y+y,x-start,1},last);start=x;last=color;}
+            }
+        }
+        auto q=map.forward(s.x/127,s.y/127);g.arc(p.x+int(q.x*(p.w-1)),p.y+int((1-q.y)*(p.h-1)),5,0,SurfaceMap::tau,amber,2);
+        for(int i=0;i<4;i++)g.button(tool(i),"",i<2?s.rectangle==bool(i):i==2?settings:physical);
+        char value[32];std::snprintf(value,sizeof value,"X %.0f",s.x);g.text(p.x+4,p.y+p.h-5,value,amber,tiny);std::snprintf(value,sizeof value,"Y %.0f",s.y);g.right(p.x+p.w-4,p.y+p.h-5,value,amber,tiny);
+        auto setting=tool(2);auto settingColor=settings?ink:sand;g.line(setting.x+8,setting.y+22,setting.x+22,setting.y+8,settingColor,2);g.line(setting.x+14,setting.y+8,setting.x+22,setting.y+8,settingColor,2);g.line(setting.x+22,setting.y+8,setting.x+22,setting.y+16,settingColor,2);
+        auto t=tool(0);g.arc(t.cx(),t.cy(),8,0,SurfaceMap::tau,s.rectangle?sand:ink,2);t=tool(1);g.frame({t.cx()-8,t.cy()-6,16,12},s.rectangle?ink:sand,1);g.fill({t.cx()-6,t.cy()-4,12,8},s.rectangle?teal:raised);
+        t=tool(3);auto icon=map;icon.physical=true;for(int y=0;y<20;y++)for(int x=0;x<20;x++){double u=x/19.,v=y/19.;if(icon.contains(u,v)&&(!icon.contains(u-1./19,v)||!icon.contains(u+1./19,v)||!icon.contains(u,v-1./19)||!icon.contains(u,v+1./19)))g.fill({t.x+5+x,t.y+24-y,1,1},physical?ink:sand);}
+        for(int i=0;i<s.count;i++){char label[16];std::snprintf(label,sizeof label,"S%d",i+1);g.button(face(i),label,i==s.face);}auto hit=hitButton();g.button(hit,"");g.line(hit.x+8,hit.y+23,hit.x+20,hit.y+9,amber,2);g.line(hit.x+15,hit.y+5,hit.x+25,hit.y+14,amber,5);
+        if(settings){auto r=popup();g.frame(r,backgroundColor,6);g.button(closeBox(),"x");const char* labels[]={"X variation","Y variation","Area angle"};for(int i=0;i<3;i++){auto d=dial(i);g.center({d.value.x,r.y+5,d.value.w,18},labels[i],paper,tiny);d.paint(g,Entry{},-1,i==0?s.vx:i==1?s.vy:s.rotation,0,i==2?179:100,{i==2?"deg":"%"});}}
+    }
+    template<class Write>bool move(int x,int y,const State& s,Write write){
+        if(drag<0){return false;}auto p=plot();
+        if(drag==0){auto q=SurfaceMap{s.geometry,physical}.inverse((x-p.x)/double(std::max(1,p.w-1)),1-(y-p.y)/double(std::max(1,p.h-1)));write(Position,127*q.x,127*q.y);}
+        else if(drag==1)write(Variation,std::clamp(originA+100.*(x-originX)/p.w,0.,100.),std::clamp(originB-100.*(y-originY)/p.h,0.,100.));
+        else {double v=std::clamp(originA+(originY-y)*(drag==4?179.:100.)/160,0.,drag==4?179.:100.);if(drag==4)write(Rotation,v,0);else write(Variation,drag==2?v:s.vx,drag==3?v:s.vy);}
+        return true;
+    }
+    template<class Write>bool down(int x,int y,bool right,const State& s,Write write,bool shift=false){
+        drag=-1;if(!box.contains(x,y)){settings=false;return false;}
+        if(settings&&closeBox().contains(x,y)){settings=false;return true;}
+        if(settings&&popup().contains(x,y)){for(int i=0;i<3;i++)if(dial(i).contains(x,y)||dial(i).value.contains(x,y)){drag=2+i;originY=y;originA=i==0?s.vx:i==1?s.vy:s.rotation;return true;}return true;}
+        for(int i=0;i<4;i++)if(tool(i).contains(x,y)){if(i<2)write(Shape,i,0);else if(i==2)settings=!settings;else physical=!physical;return true;}
+        for(int i=0;i<s.count;i++)if(face(i).contains(x,y)){write(Face,i,0);return true;}
+        if(hitButton().contains(x,y)){write(Audition,0,0);return true;}
+        auto p=plot();if(p.contains(x,y)&&SurfaceMap{s.geometry,physical}.contains((x-p.x)/double(std::max(1,p.w-1)),1-(y-p.y)/double(std::max(1,p.h-1)))){if(right)write(Audition,0,0);else{drag=shift?1:0;originX=x;originY=y;originA=s.vx;originB=s.vy;move(x,y,s,write);}}return true;
+    }
+    void up(){drag=-1;}
+    template<class Write>bool scroll(int x,int y,double step,const State& s,Write write){if(!settings)return false;for(int i=0;i<3;i++)if(dial(i).contains(x,y)||dial(i).value.contains(x,y)){double value=std::clamp((i==0?s.vx:i==1?s.vy:s.rotation)+(step>0?1:-1),0.,i==2?179.:100.);if(i==2)write(Rotation,value,0);else write(Variation,i==0?value:s.vx,i==1?value:s.vy);return true;}return popup().contains(x,y);}
+};
+}

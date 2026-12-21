@@ -22,7 +22,7 @@ bool executionAction(Editor& editor,Book book,int action,double value,double oth
     case 28:if(value>=0&&value<pm::execution::nameWords)pm::execution::nameWord(d.layoutName,int(value),other);break;
     case 29:if(d.save(book,write))editor.cancel();break;
     case 30:editor.audition=true;break;
-    case 31:editor.sceneEdit=value!=0&&schema.hasPosition();break;
+    case 31:editor.sceneEdit=value!=0&&(schema.hasPosition()||schema.sceneAudition);break;
     case 32:d.silent=value!=0;d.dirty=true;break;
     case 37:editor.place(book,value,other);break;
     default:break;

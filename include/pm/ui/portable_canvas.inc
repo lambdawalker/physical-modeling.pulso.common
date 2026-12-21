@@ -90,7 +90,11 @@ struct PulsoSoftwareCanvas final : ui::Painter, pm::ui::SoftwareSurface {
     void paint(Canvas canvas,Workshop& wk,Pose& pose,int active,bool threeD){
         if(pm::ui::browser::sceneOnly){
             if constexpr(PreparePose)wk.scene(pose);
-            mesh.build(pose);pm::ui::browser::capture(mesh,ui::stage);return;
+            mesh.build(pose);pm::ui::browser::capture(mesh,ui::stage);
+            [&]<class Work>(Work& work){
+                if constexpr(requires{work.projectExecution(*this,pose,threeD,false);})work.projectExecution(*this,pose,threeD,false);
+            }(wk);
+            return;
         }
         if(screen.data.empty()||density!=canvas.scale())resize(canvas.scale());
         wk.background(*this,active,threeD);

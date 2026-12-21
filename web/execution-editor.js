@@ -2,30 +2,40 @@
 // Views emit commands. The native Draft owns values, validation, audition and
 // commit/cancel; there is no second browser-side profile store.
 import {createKnob} from './knob.js';
-let nextEditor=0;
-export function executionSchemaKey(state){return JSON.stringify([state.note,state.groups,state.action,state.position&&Object.keys(state.position).filter(k=>k!=='normalized'&&k!=='disk').map(k=>[k,state.position[k]]),state.specs.map(({enabled,...field})=>field)]);}
+import {mountSurfacePad} from './surface-pad.js';
+import {surfaceForward,surfaceInverse,surfacePath} from './surface-map.js';
+export function executionSchemaKey(state){return JSON.stringify([state.note,state.groups,state.action,state.position&&Object.keys(state.position).filter(k=>k!=='normalized'&&k!=='disk'&&k!=='surfaceId').map(k=>[k,state.position[k]]),state.specs.map(({enabled,...field})=>field)]);}
 export function executionFieldGroups(state){
  const children=new Set(state.specs.flatMap(s=>[s.variation,s.selector]).filter(i=>Number.isInteger(i)&&i>=0));
- return state.groups.map((name,group)=>({name,fields:state.specs.map((spec,id)=>({spec,id})).filter(({spec,id})=>spec.group===group&&!children.has(id)&&id!==state.action)}));
+ return state.groups.map((name,group)=>({name,fields:state.specs.map((spec,id)=>({spec,id})).filter(({spec,id})=>spec.group===group&&!children.has(id)&&id!==state.action&&id!==state.position?.face)}));
 }
 export function executionCurvePath(preview){
  if(!preview||!(preview.xMax>0)||!(preview.yMax>preview.yMin))return '';
  let next='M';return (preview.points||[]).map(([x,y])=>{if(!Number.isFinite(x)||!Number.isFinite(y)){next='M';return '';}const op=next;next='L';return `${op}${(Math.max(0,Math.min(1,x/preview.xMax))*300).toFixed(3)},${(105-Math.max(0,Math.min(1,(y-preview.yMin)/(preview.yMax-preview.yMin)))*100).toFixed(3)}`;}).join('');
 }
-export function executionPositionPath(position){
+export function positionSurface(position){return position?.surfaces?.find(s=>s.id===position.surfaceId)||{shape:position?.disk?1:0};}
+export function executionPositionPath(position,physical=true){
  if(!position)return '';const [cx,cy,rx,ry,rotation,rectangle]=position.normalized,angle=rotation*Math.PI/180;let d='';
- for(let n=0;n<=96;n++){const t=n*Math.PI/48;let u=Math.cos(t),v=Math.sin(t);if(rectangle){const m=Math.max(Math.abs(u),Math.abs(v));u/=m;v/=m;}const dx=u*rx,dy=v*ry,x=cx+dx*Math.cos(angle)-dy*Math.sin(angle),y=cy+dx*Math.sin(angle)+dy*Math.cos(angle);d+=(n?'L':'M')+`${x*300/127},${300-y*300/127}`;}return d+'Z';
+ for(let n=0;n<=96;n++){const t=n*Math.PI/48;let u=Math.cos(t),v=Math.sin(t);if(rectangle){const m=Math.max(Math.abs(u),Math.abs(v));u/=m;v/=m;}const dx=u*rx,dy=v*ry,x=cx+dx*Math.cos(angle)-dy*Math.sin(angle),y=cy+dx*Math.sin(angle)+dy*Math.cos(angle);const mapped=surfaceForward(positionSurface(position),x/127,y/127,physical);d+=(n?'L':'M')+`${mapped.x*300},${300-mapped.y*300}`;}return d+'Z';
 }
 export function mountExecutionEditor(root,view,releasePiano=()=>{}){
  const abort=new AbortController(),on=(el,type,fn,opts={})=>el?.addEventListener(type,fn,{...opts,signal:abort.signal});
- const dialog=document.createElement('dialog'),clip=`execution-playable-${++nextEditor}`;dialog.className='execution-editor';dialog.setAttribute('aria-label','Execution profile');root.append(dialog);
- dialog.innerHTML=`<header><div><h2>Execution profile <span class="note"></span></h2><p class="description"></p></div><button class="cancel" aria-label="Close profile editor">×</button></header><div class="execution-scroll"><section class="assignment-panel"><h3>Assignment</h3><div class="assignments"><label>Keyboard layout<div class="assignment-field"><select class="layout" aria-label="Keyboard layout"></select><input class="layout-name" aria-label="New layout name" maxlength="24" hidden><button class="layout-mode" aria-pressed="false">New layout</button></div></label><label>Execution profile<div class="assignment-field"><select class="profile" aria-label="Execution profile"></select><input class="name" aria-label="New profile name" maxlength="24" hidden><button class="profile-mode" aria-pressed="false">Copy for key</button></div></label><label>Instrument<select class="part" aria-label="Assigned instrument"></select></label></div><div class="assignment-options"><label class="action-label">Action<select class="profile-action"></select></label><label>MIDI controllers<select class="control-mode"><option value="0">Switches</option><option value="1">Bipolar</option><option value="2">Separate</option></select></label><label class="enabled-key"><input type="checkbox" class="key-enabled">Key enabled</label></div><details><summary class="affected-count"></summary><p class="affected"></p></details></section><div class="execution-fields"></div><div class="execution-preview" hidden><svg class="map" viewBox="0 0 300 300" tabindex="0" role="group" aria-label="Execution position"><defs><clipPath id="${clip}"><circle class="clip-head" cx="151.18" cy="148.82" r="148.82"/><rect class="clip-wall" width="300" height="300"/></clipPath></defs><path class="map-grid" d="M150 0V300M0 150H300"/><circle class="head-outline" cx="151.18" cy="148.82" r="148.82"/><path class="variation" clip-path="url(#${clip})"/><circle class="point" r="6"/></svg><p>Drag: position · Shift-drag: variation · Right-click: audition</p><button class="scene">Edit on 3D instrument</button></div><figure class="pressure-graph"><figcaption><strong class="curve-title"></strong><span class="curve-axes"></span></figcaption><svg class="envelope" viewBox="0 0 300 110" role="img"><path class="envelope-axis" d="M0 5V105H300"/><path class="envelope-line"/></svg></figure></div><p class="error" role="alert"></p><footer><button class="audition">Audition draft</button><button class="cancel">Cancel</button><button class="save">Save profile</button></footer>`;
+ const dialog=document.createElement('dialog');dialog.className='execution-editor';dialog.setAttribute('aria-label','Execution profile');root.append(dialog);
+ dialog.innerHTML=`<header><div><h2>Execution profile <span class="note"></span></h2><p class="description"></p></div><button class="cancel" aria-label="Close profile editor">×</button></header><div class="execution-scroll"><section class="assignment-panel"><h3>Assignment</h3><div class="assignments"><label>Keyboard layout<div class="assignment-field"><select class="layout" aria-label="Keyboard layout"></select><input class="layout-name" aria-label="New layout name" maxlength="24" hidden><button class="layout-mode" aria-pressed="false">New layout</button></div></label><label>Execution profile<div class="assignment-field"><select class="profile" aria-label="Execution profile"></select><input class="name" aria-label="New profile name" maxlength="24" hidden><button class="profile-mode" aria-pressed="false">Copy for key</button></div></label><label>Instrument<select class="part" aria-label="Assigned instrument"></select></label></div><div class="assignment-options"><label class="action-label">Action<select class="profile-action"></select></label><label>MIDI controllers<select class="control-mode"><option value="0">Switches</option><option value="1">Bipolar</option><option value="2">Separate</option></select></label><label class="enabled-key"><input type="checkbox" class="key-enabled">Key enabled</label></div><details><summary class="affected-count"></summary><p class="affected"></p></details></section><div class="execution-fields"></div><div class="execution-preview" hidden><div class="execution-surface-pad"></div><p>Drag: position · Shift-drag: variation · Right-click: audition</p></div><button class="scene">Edit on 3D instrument</button><figure class="pressure-graph"><figcaption><strong class="curve-title"></strong><span class="curve-axes"></span></figcaption><svg class="envelope" viewBox="0 0 300 110" role="img"><path class="envelope-axis" d="M0 5V105H300"/><path class="envelope-line"/></svg></figure></div><p class="error" role="alert"></p><footer><button class="audition">Audition draft</button><button class="cancel">Cancel</button><button class="save">Save profile</button></footer>`;
  const sceneBar=document.createElement('div');sceneBar.className='execution-scene-bar';sceneBar.hidden=true;sceneBar.innerHTML='<span>Editing draft position on the assigned instrument</span><button>Return to profile editor</button>';root.prepend(sceneBar);
- const $=selector=>dialog.querySelector(selector);let state=null,signature='',widgets=new Map(),drag=null,hold=null;
+ const $=selector=>dialog.querySelector(selector);let state=null,signature='',widgets=new Map(),hold=null;
  const refresh=()=>view.editor._pulso_ui_layout(0),action=(code,value=0,other=0)=>{view.editor._pulso_ui_action(code,value,other);refresh();};
  function fill(select,items,value){const options=items.map(x=>[String(x.id),x.name]);if(JSON.stringify([...select.options].map(x=>[x.value,x.textContent]))!==JSON.stringify(options))select.replaceChildren(...options.map(([id,name])=>new Option(name,id)));select.value=String(value);}
  const valid=id=>Number.isInteger(id)&&id>=0&&id<state.specs.length;
  function setField(id,value){const s=state?.specs[id];if(!s?.enabled||!Number.isFinite(value))return;value=Math.max(s.min,Math.min(s.max,value));if(s.step>0)value=s.min+Math.round((value-s.min)/s.step)*s.step;action(24,id,value);}
+ const pad=mountSurfacePad($('.execution-surface-pad'),{
+  get:()=>{const p=state?.position;if(!p)return {};return {x:p.normalized[0],y:p.normalized[1],face:p.surfaceId??0,surfaces:(p.surfaces||[{id:0,name:'Surface',...positionSurface(p)}]).map(s=>({...s,label:s.name})),spreadX:p.normalized[2]/1.27,spreadY:p.normalized[3]/1.27,rotation:p.normalized[4],variationShape:p.normalized[5]};},
+  position:(x,y)=>{const p=state?.position;if(!p)return;const a=state.specs[p.x],b=state.specs[p.y];action(37,a.min+x/127*(a.max-a.min),b.min+y/127*(b.max-b.min));},
+  surface:id=>{if(state?.position&&valid(state.position.face))setField(state.position.face,id);},
+  variation:(x,y)=>{const p=state?.position;if(!p)return;if(valid(p.xVariation))setField(p.xVariation,x);if(valid(p.yVariation))setField(p.yVariation,y);},
+  rotation:v=>{if(state?.position&&valid(state.position.rotation))setField(state.position.rotation,v);},
+  variationShape:v=>{if(state?.position&&valid(state.position.shape))setField(state.position.shape,v);},audition:()=>action(30),physical:true
+ });
  function selectField(id,className='field-choice'){
   const s=state.specs[id],select=document.createElement('select');select.className=className;select.dataset.editField=id;select.setAttribute('aria-label',s.name);s.choices.forEach((name,i)=>select.add(new Option(name,String(s.min+i*(s.step||1)))));select.onchange=()=>setField(id,Number(select.value));return select;
  }
@@ -47,11 +57,11 @@ export function mountExecutionEditor(root,view,releasePiano=()=>{}){
    }
    box.append(group);
   }
-  preview.hidden=!state.position;
+  preview.hidden=!state.position;$('.scene').hidden=!state.position&&!state.sceneAudition;$('.scene').textContent=state.position?'Edit on 3D instrument':'Play on 3D instrument';sceneBar.querySelector('span').textContent=state.position?'Click the assigned instrument to place and audition the draft':'Click the assigned instrument to audition the draft';
   const actionSpec=state.specs[state.action];$('.action-label').hidden=!actionSpec;if(actionSpec)fill($('.profile-action'),actionSpec.choices.map((name,i)=>({id:actionSpec.min+i*(actionSpec.step||1),name})),state.values[state.action]);
  }
  function graph(){
-  const p=state.position;if(p){$('.clip-head').style.display=p.disk?'':'none';$('.clip-wall').style.display=p.disk?'none':'';$('.head-outline').style.display=p.disk?'':'none';$('.variation').setAttribute('d',executionPositionPath(p));$('.point').setAttribute('cx',p.normalized[0]*300/127);$('.point').setAttribute('cy',300-p.normalized[1]*300/127);}
+  if(state.position)pad.update();
   const curves=state.previews||[state.preview],template=$('.pressure-graph');
   while(dialog.querySelectorAll('.pressure-graph').length>Math.max(1,curves.length))dialog.querySelectorAll('.pressure-graph')[dialog.querySelectorAll('.pressure-graph').length-1].remove();
   while(dialog.querySelectorAll('.pressure-graph').length<curves.length)template.parentNode.append(template.cloneNode(true));
@@ -59,7 +69,7 @@ export function mountExecutionEditor(root,view,releasePiano=()=>{}){
  }
  function receive(data){
   if(!data)return;state=data.key;sceneBar.hidden=!state?.scene;
-  if(!state){for(const widget of widgets.values())widget.cancel();if(dialog.open)dialog.close();signature='';drag=null;return;}
+  if(!state){for(const widget of widgets.values())widget.cancel();if(dialog.open)dialog.close();signature='';return;}
   const next=executionSchemaKey(state);if(next!==signature){signature=next;rebuild();}
   if(state.scene){if(dialog.open)dialog.close();}else if(!dialog.open)dialog.showModal();
   $('.description').textContent=state.description||'';$('.note').textContent='MIDI '+state.note;$('.control-mode').value=state.mode;
@@ -91,15 +101,11 @@ export function mountExecutionEditor(root,view,releasePiano=()=>{}){
  on($('.save'),'click',()=>{if((state.copy&&!/^[ -~]{1,24}$/.test($('.name').value))||(state.copyLayout&&!/^[ -~]{1,24}$/.test($('.layout-name').value))){$('.error').textContent='Use 1–24 printable ASCII characters for names.';return;}if(state.copy)sendName(27,$('.name').value);if(state.copyLayout)sendName(28,$('.layout-name').value);action(29);});
  on($('.audition'),'click',()=>action(30));on($('.scene'),'click',()=>{const stage=root.querySelector('.stage-panel');if(stage)stage.open=true;action(31,1);root.querySelector('canvas')?.scrollIntoView({block:'center'});});on(sceneBar.querySelector('button'),'click',()=>action(31,0));
  on($('.execution-fields'),'wheel',e=>{if(!e.ctrlKey)return;const card=e.target.closest('[data-field]');if(!card)return;e.preventDefault();let id=Number(card.dataset.field);if(e.shiftKey&&valid(state.specs[id].variation))id=state.specs[id].variation;setField(id,state.values[id]+(e.deltaY<0?1:-1)*(state.specs[id].step||1));},{passive:false});
- const map=$('.map');on(map,'pointerdown',e=>{if(e.button||!state?.position)return;e.preventDefault();map.setPointerCapture(e.pointerId);const p=state.position;drag={id:e.pointerId,x:e.clientX,y:e.clientY,vx:state.values[p.xVariation]||0,vy:state.values[p.yVariation]||0,variation:e.shiftKey};move(e);});
- function move(e){if(!drag||drag.id!==e.pointerId||!state?.position)return;const r=map.getBoundingClientRect(),p=state.position;if(drag.variation){if(valid(p.xVariation))setField(p.xVariation,drag.vx+100*(e.clientX-drag.x)/r.width);if(valid(p.yVariation))setField(p.yVariation,drag.vy-100*(e.clientY-drag.y)/r.height);}else{const x=state.specs[p.x],y=state.specs[p.y];action(37,x.min+(x.max-x.min)*(e.clientX-r.left)/r.width,y.min+(y.max-y.min)*(1-(e.clientY-r.top)/r.height));}}
- on(map,'pointermove',move);for(const type of ['pointerup','pointercancel','lostpointercapture'])on(map,type,()=>drag=null);on(map,'contextmenu',e=>{e.preventDefault();action(30);});
- on(map,'keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();action(30);}else if(state?.position&&e.key.startsWith('Arrow')){e.preventDefault();const p=state.position,x=state.specs[p.x],y=state.specs[p.y];action(37,state.values[p.x]+(e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0)*(x.step||1),state.values[p.y]+(e.key==='ArrowUp'?1:e.key==='ArrowDown'?-1:0)*(y.step||1));}});
  on(root.querySelector('canvas'),'pointerup',()=>{if(state?.scene)refresh();});
  const piano=root.querySelector('.piano'),open=button=>{view.releaseKeyboard();releasePiano();action(20,Number(button.dataset.midi));};
  on(piano,'pointerdown',e=>{const button=e.target.closest('[data-midi]');if(!button)return;if(e.ctrlKey){e.preventDefault();e.stopImmediatePropagation();open(button);}else if(e.pointerType==='touch'){if(hold)clearTimeout(hold.timer);hold={id:e.pointerId,x:e.clientX,y:e.clientY,fired:false,timer:setTimeout(()=>{if(hold){hold.fired=true;open(button);}},550)};}},{capture:true});
  on(piano,'pointermove',e=>{if(hold&&hold.id===e.pointerId&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>7){clearTimeout(hold.timer);hold=null;}},{capture:true});
  for(const type of ['pointerup','pointercancel'])on(piano,type,e=>{if(hold&&hold.id===e.pointerId){clearTimeout(hold.timer);if(hold.fired){e.preventDefault();e.stopImmediatePropagation();}hold=null;}},{capture:true});
  on(piano,'keydown',e=>{const button=e.target.closest('[data-midi]');if(button&&e.ctrlKey&&e.key==='Enter'){e.preventDefault();e.stopImmediatePropagation();open(button);}},{capture:true});
- return {receive,dispose(){if(hold)clearTimeout(hold.timer);for(const w of widgets.values())w.cancel();abort.abort();sceneBar.remove();dialog.remove();}};
+ return {receive,dispose(){pad.dispose();if(hold)clearTimeout(hold.timer);for(const w of widgets.values())w.cancel();abort.abort();sceneBar.remove();dialog.remove();}};
 }
