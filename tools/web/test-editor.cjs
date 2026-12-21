@@ -77,6 +77,9 @@ const server=http.createServer((req,res)=>{
   if(await page.locator('.pulso-product').count()){
    await page.locator('.slot-strip button').first().click();
    await page.locator('.instrument-tabs button').filter({hasText:/^All$/}).click();
+  }else if(await page.locator('.foundry-tabs').count()){
+   await page.locator('.bell-slot').first().click();
+   await page.locator('.foundry-tabs button').filter({hasText:/^All$/}).click();
   }
   // Exercise retained tuning, not the first card (which can be a level/mute).
   const tuning=['Cuero','Dueto'].includes(product)?'1':'0';
