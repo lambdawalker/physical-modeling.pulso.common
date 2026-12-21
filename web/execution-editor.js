@@ -40,7 +40,7 @@ export function mountExecutionEditor(root,view,releasePiano=()=>{}){
    for(const {spec:s,id}of fields){
     if(s.toggle){const label=document.createElement('label'),input=document.createElement('input');label.className='profile-switch';input.type='checkbox';input.dataset.editField=id;input.setAttribute('aria-label',s.name);input.onchange=()=>setField(id,Number(input.checked));label.append(document.createTextNode(s.name),input);legend.append(label);continue;}
     const knob=createKnob({id:String(id),depth:valid(s.variation)?String(s.variation):null,info,get:key=>state.values[Number(key)],set:(key,value)=>setField(Number(key),value),register:(key,widget)=>widgets.set(key,widget)});knob.dataset.field=id;
-    if(s.choices?.length){const output=document.createElement('output');output.className='execution-choice';knob.append(output);knob.querySelector('.base-readout').hidden=true;}
+    if(s.choices?.length){const output=document.createElement('output');output.className='execution-choice';knob.querySelector('.knob-readouts').append(output);knob.querySelector('.base-readout').hidden=true;}
     if(valid(s.selector)){const select=selectField(s.selector,'velocity-source');knob.querySelector('.knob-title').after(select);const incoming=document.createElement('output');incoming.className='incoming-velocity';incoming.textContent='Incoming';knob.append(incoming);}
     else if(s.hint){const hint=document.createElement('small');hint.className='control-hint';hint.textContent=s.hint;knob.querySelector('.knob-title').after(hint);}
     grid.append(knob);

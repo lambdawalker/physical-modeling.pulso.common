@@ -76,6 +76,10 @@ product file workflows without inventing a parallel format.
 `{label,action,id,active,activeLabel}`. `active` names a boolean in native `work`.
 Set `midiExport:true` to download the bytes supplied by native
 `Module.pulsoDownload`, and `midiNote` for instrument-specific instructions.
+Both MIDI and Library actions may attach
+`download:{property,filename,type}` to download native bytes when an action
+finishes. Native recording actions must clear that property when starting a new
+take and fill it only when the take is complete, avoiding stale downloads.
 Setting an unsupported action such as `learn` or `timing` to `null` omits it.
 
 Every shared panel uses the same `get/set` and action bridge as the native

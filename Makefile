@@ -20,6 +20,7 @@ test: build/execution-storage build/execution build/compliant-contact build/core
 	./build/owned-model
 	node tests/test-control-search.mjs
 	node tests/test-execution.mjs
+	node tests/test-studio-panel.mjs
 	PYTHONDONTWRITEBYTECODE=1 $(UV) run -m unittest discover -s tests -p 'test_*.py'
 
 build/execution-storage: tests/execution-storage.cpp $(HEADERS)

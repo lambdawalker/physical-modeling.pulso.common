@@ -26,6 +26,8 @@ const server=http.createServer((req,res)=>{
   await page.goto(`http://127.0.0.1:${server.address().port}/index.html`);
   await page.locator('#start').click();
   await page.waitForFunction(()=>document.querySelector('#status').textContent==='Ready',null,{timeout:60000});
+  const product=await page.locator('h1').textContent();
+  const touchSurface=async(x,y,distance)=>{if(product==='Surco'){await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+distance,y,{steps:12});await page.mouse.up();}else await page.mouse.click(x,y);};
   const canvas=page.locator('canvas');await canvas.focus();
   // All seven native adapters expose their actual typing map, including Q.
   await page.keyboard.press('Escape'); // Escape must not destroy the browser instrument.
@@ -47,7 +49,7 @@ const server=http.createServer((req,res)=>{
   let surfaceAudio=false;
   for(const [sx,sy] of [[320,300],[200,300],[440,300],[320,400],[200,400],[440,400],[100,250],[520,250]]){
    await page.evaluate(()=>window.audioProbe.peak=0);
-   await page.mouse.click(bounds.x+sx/1120*bounds.width,bounds.y+sy/800*bounds.height);
+   await touchSurface(bounds.x+sx/1120*bounds.width,bounds.y+sy/800*bounds.height,bounds.width*60/1120);
    await page.waitForTimeout(100);
    if(await page.evaluate(()=>window.audioProbe.peak>1e-6)){surfaceAudio=true;break;}
   }
@@ -66,7 +68,7 @@ const server=http.createServer((req,res)=>{
   for(const [u,v]of [[.35,.4],[.65,.4],[.5,.5],[.25,.5],[.75,.5],[.5,.3],[.25,.3],[.75,.3],[.5,.7]]){
    await page.evaluate(()=>{for(let channel=0;channel<16;channel++)window.testNode.scheduleEvents({type:'wam-midi',time:0,data:{bytes:[0xb0|channel,120,0]}});});
    await page.waitForTimeout(150);await page.evaluate(()=>window.audioProbe.peak=0);
-   await page.mouse.click(stageBounds.x+stageBounds.width*u,stageBounds.y+stageBounds.height*v);await page.waitForTimeout(100);
+   await touchSurface(stageBounds.x+stageBounds.width*u,stageBounds.y+stageBounds.height*v,stageBounds.width*.08);await page.waitForTimeout(100);
    if(await page.evaluate(()=>window.audioProbe.peak>1e-6)){htmlSurface=true;break;}
   }
   assert(htmlSurface,'WebGL surface coordinates must reach the native picker and audio engine');
@@ -79,10 +81,10 @@ const server=http.createServer((req,res)=>{
   // ResizeObserver applies cover sizing after the viewport/layout change.
   // The visible stage must fit; its clipped canvas may be wider than the phone.
   await page.waitForFunction(()=>{
-   const canvas=document.querySelector('canvas').getBoundingClientRect(),stage=document.querySelector('.stage-canvas');
+   const element=document.querySelector('canvas'),canvas=element.getBoundingClientRect(),stage=document.querySelector('.stage-canvas');
    if(!stage)return canvas.width<=innerWidth;
-   const box=stage.getBoundingClientRect();
-   return Math.abs(canvas.width-Math.max(box.width,box.height*604/376))<2&&canvas.height>=box.height-1;
+   const box=stage.getBoundingClientRect(),ratio=getComputedStyle(element).aspectRatio.split('/').map(Number),aspect=ratio.length===2?ratio[0]/ratio[1]:element.width/element.height;
+   return Number.isFinite(aspect)&&Math.abs(canvas.width-Math.max(box.width,box.height*aspect))<2&&canvas.height>=box.height-1;
   });
   const mobile=await page.evaluate(()=>{const canvas=document.querySelector('canvas').getBoundingClientRect(),stage=document.querySelector('.stage-canvas'),visible=stage?.getBoundingClientRect()||canvas;return {screen:document.documentElement.scrollWidth,view:innerWidth,canvas:canvas.width,visible:{left:visible.left,right:visible.right},clipped:!stage||getComputedStyle(stage).overflow==='hidden'};});
   assert(mobile.screen<=mobile.view+1,'The HTML editor must fit a mobile screen');

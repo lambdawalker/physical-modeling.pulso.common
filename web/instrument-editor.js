@@ -17,7 +17,6 @@ export async function mountInstrument(plugin,root,options={},config={}){
  const title=noun.charAt(0).toUpperCase()+noun.slice(1);
  const builtinTabs=['All','Play','Body','Mix','Studio','Player','Microphones','Recording','FX','Room','Outputs','Inspect'];
  const tabs=config.tabs||builtinTabs;
- const surfaceOptions=()=>typeof config.surfaces==='function'?config.surfaces(layout):config.surfaces||[];
  const styles=[],cleanup=[];
  try{
  for(const file of [...new Set(['instrument-controls.css','panels.css','instrument-editor.css','execution-editor.css',...(config.styles||[])])]){
@@ -39,6 +38,7 @@ export async function mountInstrument(plugin,root,options={},config={}){
  $('.remove-drum').hidden=commands.count===null;$('.add-drum').hidden=commands.select===null;
  const node=plugin.audioNode,info=visibleParameters(await node.getParameterInfo(),await node.editorRequest('presentation')),entries=knobGroups(info,pairs),report=options.report||console.error;
  const banks=Array.from({length:4},()=>new Map());let values=[],view,keyboard,profiles,studio,recording,workbench,layout,category='All',all=false,stamp='',surfaceStamp='',ready=false;
+ const surfaceOptions=()=>typeof config.surfaces==='function'?config.surfaces(layout):config.surfaces||[];
  const get=id=>values[id],refresh=()=>view?.editor._pulso_ui_layout(0);
  const action=(id,value=0,other=0)=>{if(id===null||id===undefined)return;view?.editor._pulso_ui_action(id,value,other);refresh();};
  const command=(name,value=0,other=0)=>action(commands[name],value,other);
@@ -51,7 +51,7 @@ export async function mountInstrument(plugin,root,options={},config={}){
   id=String(id);if(!info[id])return document.createElement('span');
   const register=(id,w)=>{if(!bank.has(id))bank.set(id,[]);bank.get(id).push(w);};
   const card=createKnob({id,depth:pairs[id],info,get,set,cc,register});card.querySelector('.knob-title').textContent=info[id].label.replace(/^(Drum|Slot|Pickup|Bell|Instrument) \d+ /,'');
-  const choices=layout?.catalog.choices[id];if(choices){const label=document.createElement('output');label.className='choice-value';card.append(label);register(id,{update(v){label.textContent=choices[Math.round(v??info[id].defaultValue)-info[id].minValue]||'';},cancel(){}});card.querySelector('.base-readout').hidden=true;}
+  const choices=layout?.catalog.choices[id];if(choices){const label=document.createElement('output');label.className='choice-value';card.querySelector('.knob-readouts').append(label);register(id,{update(v){label.textContent=choices[Math.round(v??info[id].defaultValue)-info[id].minValue]||'';},cancel(){}});card.querySelector('.base-readout').hidden=true;}
   return card;
  }
  const studioPages={Studio:'Bodies',Player:'Player',Outputs:'Outputs',Inspect:'Inspect',...config.studioPages},recordingPages={Microphones:'Mics',FX:'Shape',Recording:'Strip',Room:'Space',Compare:'Compare',...config.recordingPages},workPages=config.workPages||[];

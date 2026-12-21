@@ -14,6 +14,10 @@ export function mountWorkbench(host,options,config={}){
  const path=(name)=>`${editor().ENV.HOME}/${config.storageDir}/${name}`;
  const kitPath=()=>path(`kit${data.slot}.txt`);
  function invoke(id,value=0,other=0){message='';action(id,value,other);update();}
+ function actionButton(item,fallback){
+  const run=()=>{invoke(item.action??fallback,item.id??0);const file=item.download,bytes=file&&editor()[file.property||'pulsoDownload'];if(bytes)downloadFile(bytes,file.filename||`${product}-performance.mid`,file.type||'audio/midi');};
+  const key=button(item.label,()=>item.confirm?confirm(item.confirm,run):run());key.dataset.workAction='';key.workAction=item;return key;
+ }
  async function persist(fn){
   if(busy||disposed)return;busy=true;message='';host.inert=true;const module=editor();
   try{const result=await fn();if(disposed)return;await syncFiles(module);if(!disposed)message=result||data.message||'';}
@@ -62,7 +66,7 @@ export function mountWorkbench(host,options,config={}){
    for(const definition of config.extraImports||[])host.append(importControl(definition));
    const factories=config.factoryKits||data.factoryKits||[];
    if(factories.length){const presets=row();for(const item of factories)presets.append(button(item.label,()=>confirm(`Load ${item.label}?`,()=>invoke(item.action??commands.kit,item.id))));host.append(el('h3','','Factory kits'),presets);}
-   const extra=row();for(const item of config.libraryActions||data.libraryActions||[])extra.append(button(item.label,()=>item.confirm?confirm(item.confirm,()=>invoke(item.action??commands.kit,item.id)):invoke(item.action??commands.kit,item.id)));host.append(extra);
+   const extra=row();for(const item of config.libraryActions||data.libraryActions||[])extra.append(actionButton(item,commands.kit));host.append(extra);
   }else if(section==='Steps'){
    const arrange=row('studio-knob-grid');for(const id of data.arrange||[]){if(!options.info[id])continue;const choices=options.choices?.()[id];arrange.append(choices?choice({id,label:options.info[id].label,choices}):dial({id}));}host.append(arrange);
    const tools=row();for(let bar=0;bar<Math.ceil(perSlot/perBar);bar++)tools.append(button(`Bar ${bar+1}`,()=>invoke(commands.bar,bar)));
@@ -82,7 +86,7 @@ export function mountWorkbench(host,options,config={}){
   }else if(section==='MIDI'){
    const controls=row();if(data.factoryCC!==undefined)controls.append(toggle(data.factoryCC,'Factory CC mappings'));
    if(commands.learn!==null)controls.append(button('Learn controller',()=>invoke(commands.learn,0)),button('Clear learned controllers',()=>confirm('Clear custom MIDI controller assignments?',()=>invoke(commands.learn,1))));
-   for(const item of config.midiActions||data.midiActions||[]){const key=button(item.label,()=>invoke(item.action,item.id??0));key.dataset.workAction='';key.workAction=item;controls.append(key);}
+   for(const item of config.midiActions||data.midiActions||[])controls.append(actionButton(item,commands.kit));
    if(config.midiExport)controls.append(button('Export MIDI',()=>{invoke(commands.exportMidi);if(editor().pulsoDownload)downloadFile(editor().pulsoDownload,`${product}-performance.mid`,'audio/midi');else{message='No recorded notes to export yet.';update();}}));
    host.append(controls,note(config.midiNote||'Click a knob’s CC badge to assign its value or variation. Ctrl-click a piano key, or hold it on touch, to edit its execution profile.'));
   }
