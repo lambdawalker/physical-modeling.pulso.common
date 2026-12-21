@@ -4,7 +4,7 @@
 const {chromium}=require('playwright');
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const root=path.resolve(process.argv[2]),fixture=process.argv.includes('--fixture');
-const fixtureHTML=`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="editor.css"><link rel="stylesheet" href="instrument-editor.css"><link rel="stylesheet" href="surface-pad.css"></head><body data-view="html"><main><div id="viewport" class="html pulso-product"></div></main><script type="module">
+const fixtureHTML=`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="editor.css"><link rel="stylesheet" href="instrument-editor.css"><link rel="stylesheet" href="surface-pad.css"></head><body data-view="html"><main><div id="viewport" class="html pulso-product"></div></main><script type="module">
 import {workspaceMarkup,slotBankMarkup,mountInstrumentLayout,loadInstrumentLayoutStyles} from './instrument-layout.js';
 import {icon} from './icons.js';
 await loadInstrumentLayoutStyles();const root=document.querySelector('#viewport');
