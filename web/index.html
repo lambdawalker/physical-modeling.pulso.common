@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pulso · Play</title>
+<style>body{background:#101216;color:#f4f0e8;font:16px system-ui;margin:0;padding:clamp(16px,5vw,64px)}main{max-width:1048px;margin:auto}button{font:inherit;padding:16px 24px;border:0;border-radius:12px;background:#ffb86c;cursor:pointer}small{color:#b5bec9}</style>
+<main><h1>Pulso</h1><p>Physical instruments. Made of mathematics.</p><button id=start>Start instrument</button><p id=status role=status></p><div id=instrument></div><p><small>Audio runs on your device. Headphones recommended. Presets are saved as files.</small></p></main>
+<script type=module>
+import Pulso from './index.js';
+import {initializeWamHost} from './sdk/index.js';
+const button=document.querySelector('#start'),status=document.querySelector('#status');
+let context,plugin;
+button.onclick=async()=>{button.disabled=true;try{context??=new AudioContext({latencyHint:'interactive'});await context.resume();if(!plugin){status.textContent='Loading instrument…';const [group]=await initializeWamHost(context);plugin=await Pulso.createInstance(group,context);plugin.audioNode.connect(context.destination);document.querySelector('#instrument').append(await plugin.createGui());}button.textContent='Resume audio';status.textContent='Ready';}catch(e){status.textContent='Could not start: '+e.message;}finally{button.disabled=false;}};
+</script></html>

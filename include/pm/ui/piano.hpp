@@ -49,9 +49,9 @@ struct Piano {
     }
     struct Key {Rect rect;bool black;};
     Key keys[128];
-    int count,offset,limit;
+    int count,offset,limit,buttonSpace;
 
-    Piano(int first,int length,int scroll,int height=area.h):count(std::clamp(length,1,128)){
+    Piano(int first,int length,int scroll,int height=area.h,bool buttons=true):count(std::clamp(length,1,128)),buttonSpace(buttons?buttonHeight:0){
         int whites=0;
         for(int j=0;j<count;++j)if(!black(first+j))++whites;
         int lead=black(first)?halfSharp:0,tail=black(first+count-1)?halfSharp:0;
@@ -59,13 +59,13 @@ struct Piano {
         limit=std::max(0,width-area.w);
         offset=std::clamp(scroll,0,limit);
         int start=area.x-offset,k=0;
-        height=std::min(height,area.h-(limit?18:0))-buttonHeight;
+        height=std::min(height,area.h-(limit?18:0))-buttonSpace;
         for(int j=0;j<count;++j){
             bool sharp=black(first+j);
             int edge=start+lead+pixels(k);
             int x=sharp?edge-halfSharp:edge;
             int right=sharp?edge+halfSharp:start+lead+pixels(k+1);
-            keys[j]={{x,area.y+buttonHeight,right-x,sharp?height*56/100:height},sharp};
+            keys[j]={{x,area.y+buttonSpace,right-x,sharp?height*56/100:height},sharp};
             if(!sharp)++k;
         }
     }
@@ -77,7 +77,7 @@ struct Piano {
         return {left,area.y-3,std::max(0,end-left),buttonHeight+3};
     }
     int configAt(int x,int y)const{
-        if(y>=area.y+buttonHeight||y<area.y-3)return -1;
+        if(!buttonSpace||y>=area.y+buttonSpace||y<area.y-3)return -1;
         for(int j=0;j<count;j++)if(configure(j).contains(x,y))return j;
         return -1;
     }
@@ -100,7 +100,7 @@ struct Piano {
         return std::clamp(origin-dx,0,limit);
     }
     int wheel(double steps)const{return std::clamp(offset-int(std::lround(steps*pixels(2))),0,limit);}
-    template<class Label>void paint(theme::Brush& g,Label label,play::Book book={},int editing=-1,int selected=-1)const{
+    template<class Label,class Book=play::Book>void paint(theme::Brush& g,Label label,Book book={},int editing=-1,int selected=-1,bool configButtons=true)const{
         using namespace theme;
         g.frame(frame,well);
         for(bool sharp:{false,true})for(int j=0;j<count;++j){
@@ -111,7 +111,7 @@ struct Piano {
             if(r.w<3)continue;
             if(!dark){r.x++;r.w-=2;}
             auto [midi,shortcut,stroke,phrase,unused,lit,chosen,part]=label(j);
-            char code[5]{};
+            char code[16]{};
             if(book.data){
                 auto route=book.route(midi);
                 if(route.assigned()){
@@ -122,7 +122,7 @@ struct Piano {
                 }else if(route.silent()){unused=true;part=-1;stroke=nullptr;shortcut=0;}
             }
             auto tag=configure(j);
-            if(tag.w>=5){
+            if(configButtons&&tag.w>=5){
                 Rect pad{tag.x+1,area.y,tag.w-2,12};
                 g.fill(pad,editing==midi?paper:unused?raised:0x455157,3);
                 if(editing==midi)g.fill(pad.inset(2),partColor(part),2);
@@ -162,8 +162,8 @@ struct Piano {
 // Show the complete MIDI range. Keep action numbers private to the rack.
 struct RackPiano: Piano {
     int phrases,first;
-    RackPiano(int start,int phraseBase,int,int,int scroll,int height=area.h)
-        :Piano(0,128,scroll,height),phrases(phraseBase),first(start){}
+    RackPiano(int start,int phraseBase,int,int,int scroll,int height=area.h,bool buttons=true)
+        :Piano(0,128,scroll,height,buttons),phrases(phraseBase),first(start){}
     int action(int note)const{
         int j=note-first;
         if(j<0||j>=phrases+6)return -1;
@@ -226,14 +226,14 @@ struct PairPiano {
     static constexpr Dial gestureDial(){
         auto d=dockChoice();d.cc={};return d;
     }
-    static void gesture(theme::Brush& g,int index,int count,const char* label){
+    static void gesture(theme::Brush& g,int index,int count,const char* label,const char* selectorLabel="Gesture"){
         using namespace theme;
-        g.center(dockLabel(0),"Gesture",sand);
+        g.center(dockLabel(0),selectorLabel,sand);
         gestureDial().paint(g,Entry{},-2,index+1,1,count,{});
         g.center(dockChoice().cc,label,teal,tiny);
     }
     void heading(theme::Brush& g,const char* part,const char* name,int midi,char key,
-                 int index,int count)const{
+                 int index,int count,const char* selectorLabel="Gesture")const{
         using namespace theme;
         g.frame(Piano::articulation,surface,10);
         g.button(dockArrow(0),"<");g.button(dockArrow(1),">");
@@ -241,7 +241,7 @@ struct PairPiano {
         std::snprintf(titleText,sizeof titleText,"%s · %s",part,name);
         g.center(dockName,titleText,paper,bold);
         std::snprintf(label,sizeof label,"%d / %c",midi,key);
-        gesture(g,index,count,label);
+        gesture(g,index,count,label,selectorLabel);
     }
     // Compact aliases use the same IDs and edit state as the main panel.
     static void playControl(theme::Brush& g,const Entry& input,int j,const char* label,

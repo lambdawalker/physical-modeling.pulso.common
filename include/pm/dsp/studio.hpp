@@ -110,8 +110,8 @@ public:
         pos=written=cursor=0;repeat=0;
         std::fill_n(damp,4,0.);
     }
-    void setup(double sr,const Settings& fx,double bpm=120){
-        ir.setup(sr,fx,fx.get(bypass)>0);
+    void setup(double sr,const Settings& fx,double bpm=120,bool syntheticRoom=true){
+        ir.setup(sr,fx,fx.get(bypass)>0||!syntheticRoom);
         bool init=rate!=sr;
         if(init){
             rate=sr;clear();
@@ -180,10 +180,10 @@ struct Rack : Settings {
     Insert splitA[N]{},splitB[N]{};
     double capsuleA[N]{},capsuleB[N]{};
     bool physical(unsigned i)const{return options.enabled(pm::model::sources)||Recording::physical(i);}
-    pm::model::Gesture perform(unsigned i){
+    pm::model::Gesture perform(unsigned i,bool instrumentOwned=false){
         auto g=player.hit(options,i,rate);
         auto& e=emitters[i];
-        e.response.latch(options,i,rate>0?rate:48000,g);
+        e.response.latch(options,i,rate>0?rate:48000,g,instrumentOwned);
         e.timing=g.late*.001*rate;
         return g;
     }
@@ -211,8 +211,8 @@ struct Rack : Settings {
     void begin(double sr){
         if(rate!=sr){clear();rate=sr;smooth=pole(30,sr);recovery=pole(2,sr);}
         maximum=!get(bypass)&&global[ceiling]<0?amplitude(global[ceiling]):0;
-        wet.setup(sr,*this,bpm);
-        measured.begin(options,sr,get(bypass)>0);
+        wet.setup(sr,*this,bpm,!options.instrumentOwned||!options.enabled(pm::model::customIR));
+        measured.begin(options,sr,get(bypass)>0,options.instrumentOwned?global[impulse]:-1);
         for(unsigned j=0;j<N;++j)emitters[j].response.update(options,j,sr);
     }
     // A linked, zero-lookahead sample peak limiter at each output pair.
@@ -251,17 +251,18 @@ struct Rack : Settings {
         double gain=(slot[0][polarA]||options.enabled(pm::model::sources))?1:(.6+.4*std::cos(.017453292519943295*get(angle)))*std::sqrt(44./(20+get(distance)));
         for(unsigned i=0;i<N;i++)prepare(i,int(get(microphone)),get(distance),get(angle),gain,0);
     }
-    double process(unsigned i,double x,pm::model::Emission parts={}){
+    pm::model::Emission source(unsigned i,double x,pm::model::Emission parts={}){
+        parts.body+=x-parts.sum();
+        return options.kind!=pm::model::legacy?emitters[i].prepare(parts):parts;
+    }
+    double process(unsigned i,double x,pm::model::Emission parts={},double crossA=0,double crossB=0,bool prepared=false){
         auto& m=mix[i];
         auto& a=field.input[i];auto& b=other.input[i];
         auto& e=emitters[i];
         const bool spatial=options.enabled(pm::model::sources);
         const bool activeB=b.goal||(!spatial&&b.mix>0)||std::abs(m.b)>1.e-8;
-        if(options.kind!=pm::model::legacy){
-            parts.body+=x-parts.sum();
-            parts=e.prepare(parts);
-            x=parts.sum();
-        }
+        if(!prepared)parts=source(i,x,parts);
+        x=parts.sum();
         double first=x,second=x;
         if(spatial){
             e.a.setup(a);
@@ -275,6 +276,7 @@ struct Rack : Settings {
             first=field.process(i,x,&b);
             if(activeB)second=other.process(i,x,&a);
         }
+        first+=crossA;second+=crossB;
         double one=channels[i].process(first)*follow(m.a,m.wantA,smooth);
         double two=activeB?secondMic[i].process(second)*follow(m.b,m.wantB,smooth):0;
         if(options.split()){

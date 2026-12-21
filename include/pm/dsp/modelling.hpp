@@ -64,9 +64,13 @@ struct Options {
     Family kind=legacy;
     float v[count]{};
     int base=-1;
-    bool multi=false;
+    bool multi=false,instrumentOwned=false;
     Options(){for(int j=0;j<fields;++j)v[j]=specs[j].initial;}
     void setup(Family f,int first,bool buses=false){kind=f;base=first;multi=buses;}
+    bool exposes(int i)const{
+        if(instrumentOwned&&(i==contact||i==matter||i==irLevel||i==polar||(i>=mass&&i<=tension)))return false;
+        return applies(kind,i);
+    }
     bool enabled(int i)const{return kind!=legacy&&applies(kind,i)&&v[i]!=0;}
     bool linked()const{return kind==legacy||enabled(sympathy);}
     bool split()const{return multi&&enabled(independentOut)&&v[routing]==2;}
@@ -170,12 +174,18 @@ struct Response {
         for(int j=0;j<48;++j)damp[j]=std::exp(-(loss*(1+.08*j)+load*load*155*weight[j])/sr);
     }
     double keep(int j)const{return active?damp[j%48]:1.;}
-    void latch(const Options& o,int slot,double sr,const Gesture& g){
+    void latch(const Options& o,int slot,double sr,const Gesture& g,bool instrumentOwned=false){
         if(o.kind==legacy)return;
         auto v=o.v;
         const bool metal=o.kind==bell||o.kind==steel||(o.kind==bongo&&slot==2);
         const bool skin=o.kind==conga||o.kind==steel||(o.kind==bongo&&slot<2);
         restart=applies(o.kind,persist)&&!o.enabled(persist);
+        // An instrument with a resolved physical contact owns mass, material,
+        // orientation and rebounds. Keep only the explicitly separate damper.
+        if(instrumentOwned){
+            drive=1;soft=g.soft;pitch=1;loss=skew=bounce=0;contactPole=1;gap=0;
+            update(o,slot,sr);return;
+        }
         double e=v[elasticity]*.01;
         double a=std::clamp(v[angle]*.01745329252+g.tilt,-1.48,1.48);
         double radius=v[diameter]/13.,m=v[mass]/42.;

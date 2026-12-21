@@ -163,6 +163,16 @@ void piano() {
         int x=base.knob.cx(),y=base.knob.cy();
         assert(base.contains(x,y)&&!depth.contains(x,y));
         assert(depth.contains(x+21,y)&&!base.contains(x+21,y));
+        {
+            DialModifiers shift(true);
+            assert(!base.contains(x,y)&&depth.contains(x,y));
+            // Shift redirects the drag only, never the value or CC readouts.
+            assert(base.contains(base.value.cx(),base.value.cy()));
+            assert(base.contains(base.cc.cx(),base.cc.cy()));
+            {DialModifiers plain(false);assert(base.contains(x,y)&&!depth.contains(x,y));}
+            assert(depth.contains(x,y));
+        }
+        assert(base.contains(x,y)&&!depth.contains(x,y));
         for(int dx=-26;dx<=26;++dx) for(int dy=-45;dy<=45;++dy)
             assert(!base.contains(x+dx,y+dy)||!depth.contains(x+dx,y+dy));
     }

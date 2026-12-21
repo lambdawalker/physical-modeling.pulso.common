@@ -192,3 +192,26 @@ Tag each revision once. Use a patch for fixes, a minor version for compatible ad
 Set `PULSO_VERSIONED_VST3 := 1` before including `mk/plugin.mk` to build versioned bundle and module names. The processor uses [identity.hpp](include/pm/vst3/identity.hpp) with its DPF version and output layout. Each VST3 class combines the existing instrument brand, one byte for stereo or Multi and three bytes for the version. Keep each version component within 0–255 and release changed binaries under a new version. Existing projects still need the matching older bundle.
 
 The [factory checker](tools/check_vst3.py) loads trusted builds in separate processes and checks the actual VST3 class ID and browser name against the versioned filename. The [Debian hooks](tools/build/debian/) preserve registered older bundles during upgrades unless cleanup is requested. `make test` exercises retention and cleanup with test folders.
+
+## Additional delivery formats
+
+The shared build also produces [CLAP plug-ins](docs/CLAP.md) and
+[browser instruments / WAM 2 modules](docs/Web.md). Both use each product's
+existing DPF parameter definitions and C++ synthesis engine. Web builds use a
+separate lightweight editor; desktop builds retain their existing editor.
+
+### Instrument-owned execution
+
+Foundry 4 opts into `Options::instrumentOwned`. Its mallet, bell and grip model
+owns physical contact/material quantities; Common keeps the shared player,
+identified auxiliary pad, capture and FX. Other instruments retain the previous
+path by default. `strike/contact.hpp` supplies a bounded ballistic contact
+sequence. `acoustic::CrossPickup` shares interleaved source histories across
+microphones, using one effective distant ray per source/mic pair.
+
+Call `Rack::source` exactly once before distributing a performed source to
+local and neighboring microphones, then `process(..., prepared=true)`. This
+keeps player timing identical across both paths. Ordinary callers can continue
+using `process` without the new arguments. For instrument-owned rooms,
+`customIR` selects imported versus synthetic room; `impulse` is their shared
+level, while reverb and echo remain explicit effects.

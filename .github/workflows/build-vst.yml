@@ -1,4 +1,4 @@
-name: Pulso VST3 and standalone packages
+name: Pulso VST3, CLAP, web and standalone packages
 on:
   workflow_call:
     inputs:
@@ -83,7 +83,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y g++-14 pkg-config libcairo2-dev libx11-xcb-dev libxext-dev \
-            libxrandr-dev libgl1-mesa-dev libegl1-mesa-dev libasound2-dev fonts-dejavu-core nsis g++-mingw-w64-x86-64-posix
+            libxrandr-dev libgl1-mesa-dev libegl1-mesa-dev libvulkan1 mesa-vulkan-drivers libasound2-dev fonts-dejavu-core nsis g++-mingw-w64-x86-64-posix
       - name: Test pinned libraries
         env:
           CXX: g++-14
@@ -97,6 +97,19 @@ jobs:
           CXX: g++-14
           CC: gcc-14
         run: scripts/build.sh
+      - name: Test native GPU depth rendering
+        run: |
+          if [[ -f Source/build/bgfx.o ]]; then
+            make -C Source/vendor/pulso/common graphics CXX=g++-14 \
+              CPPFLAGS='-I../../bgfx/include' \
+              BGFX_LIBS='../../../build/bgfx.o ../../../build/bimg.o ../../../build/bx.o -Wl,--gc-sections -ldl -pthread -lX11'
+          fi
+      - name: Validate CLAP audio and state
+        run: |
+          c++ -std=c++20 -O2 -ISource/DPF/distrho/src Source/vendor/pulso/common/tools/check_clap.cpp -ldl -o /tmp/check-clap
+          note=36; if [[ "$PRODUCT" == Foundry || "$PRODUCT" == Madera ]]; then note=60; fi
+          /tmp/check-clap "$(pwd)/bin/$PRODUCT-$(cat VERSION).clap" "$note" 2
+          /tmp/check-clap "$(pwd)/bin/${PRODUCT}Multi-$(cat VERSION).clap" "$note"
       - name: Build and smoke-test installers
         run: |
           suffix=""
@@ -107,6 +120,8 @@ jobs:
           packaging/linux-windows.sh
           sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y ./dist/*.deb
           uv run scripts/check-vst3.py /usr/lib/vst3
+          test -s "/usr/lib/clap/$PRODUCT-$(cat VERSION).clap"
+          test -s "/usr/lib/clap/${PRODUCT}Multi-$(cat VERSION).clap"
           SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=dummy "$SLUG" --test
           for plugin in "$PRODUCT" "${PRODUCT}Multi"; do
             so="/usr/lib/vst3/$plugin$suffix.vst3/Contents/x86_64-linux/$plugin$suffix.so"
@@ -203,12 +218,16 @@ jobs:
               }
             }
           }
+          $version = ($setup.Name -split '-')[1]
+          $clap = "$env:LOCALAPPDATA\Programs\Common\CLAP"
+          if (!(Test-Path "$clap\${env:PRODUCT}-$version.clap") -or !(Test-Path "$clap\${env:PRODUCT}Multi-$version.clap")) { throw 'CLAP missing' }
           $env:SDL_AUDIODRIVER = 'dummy'
           $env:SDL_VIDEODRIVER = 'dummy'
           $p = Start-Process -FilePath "$app\$env:PRODUCT.exe" -ArgumentList '--test' -PassThru -Wait
           if ($p.ExitCode -ne 0) { throw "Audio test failed $($p.ExitCode)" }
           Start-Process -FilePath "$app\Uninstall.exe" -ArgumentList '/S' -Wait
           if ((Test-Path "$folder\$env:PRODUCT*.vst3") -or !(Test-Path "$folder\other.vst3")) { throw 'VST3 uninstall failed' }
+          if ((Test-Path "$clap\${env:PRODUCT}-$version.clap") -or (Test-Path "$clap\${env:PRODUCT}Multi-$version.clap")) { throw 'CLAP uninstall failed' }
           if (Test-Path "$app\$env:PRODUCT.exe") { throw 'Uninstall failed' }
   macos:
     needs: build
@@ -254,9 +273,70 @@ jobs:
           fi
           hdiutil detach "$mount"
           uv run scripts/check-vst3.py "$folder"
+          clang++ -std=c++20 -O2 -ISource/DPF/distrho/src Source/vendor/pulso/common/tools/check_clap.cpp -o "$RUNNER_TEMP/check-clap"
+          note=36; if [[ "$PRODUCT" == Foundry || "$PRODUCT" == Madera ]]; then note=60; fi
+          for name in "$PRODUCT" "${PRODUCT}Multi"; do
+            "$RUNNER_TEMP/check-clap" "$HOME/Library/Audio/Plug-Ins/CLAP/$name-$(cat VERSION).clap/Contents/MacOS/$name-$(cat VERSION)" "$note"
+          done
           SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=dummy "$HOME/Applications/$PRODUCT.app/Contents/MacOS/$PRODUCT" --test
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ inputs.slug }}-macos-installer
-          path: dist/*.dmg
+          path: |
+            dist/*.dmg
+            dist/*-macOS-CLAP.zip
+          if-no-files-found: error
+
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
+        with:
+          version: '0.13.6'
+      - name: Fetch DSP and pinned web toolchains
+        run: |
+          git submodule update --init --depth 1 Source/DPF Source/vendor/pulso/common Source/vendor/pulso/art Source/vendor/bgfx
+          Source/vendor/pulso/common/tools/web/setup.sh "$RUNNER_TEMP/web-toolchain"
+      - name: Build browser instrument and WAM
+        run: |
+          source "$RUNNER_TEMP/web-toolchain/emsdk/emsdk_env.sh"
+          scripts/web.sh --sdk "$RUNNER_TEMP/web-toolchain/wam-sdk"
+          common=Source/vendor/pulso/common
+          if [ -f web/test-schema.mjs ]; then node web/test-schema.mjs "dist/web/$PRODUCT"; fi
+          c++ -std=c++20 -O2 -fPIC -shared -DDGL_USE_FILE_BROWSER -DDISTRHO_PLUGIN_TARGET_STATIC \
+            -ISource -ISource/DPF/distrho -I"$common/include" "Source/$PRODUCT.cpp" "$common/web/bridge.cpp" -o "$RUNNER_TEMP/native.so"
+          node "$common/tools/web/test-engine.mjs" "dist/web/$PRODUCT" "$RUNNER_TEMP/wasm.f32"
+          note=36; if [[ "$PRODUCT" == Foundry || "$PRODUCT" == Madera ]]; then note=60; fi
+          uv run "$common/tools/web/compare.py" "$RUNNER_TEMP/native.so" "$RUNNER_TEMP/wasm.f32" --note "$note"
+          cd "dist/web/$PRODUCT"
+          zip -qr "../../$PRODUCT-$(cat ../../../VERSION)-Web-WAM.zip" .
+      - name: Test browser audio, instances and state
+        env:
+          SCREENSHOT_DIR: ${{ runner.temp }}/browser-previews
+        run: |
+          npm install --no-save --prefix "$RUNNER_TEMP/web-test" playwright@1.51.1
+          "$RUNNER_TEMP/web-test/node_modules/.bin/playwright" install --with-deps chromium
+          failed=0
+          for test in test.cjs test-editor.cjs test-concentric.cjs test-cc-portrait.cjs test-performance.cjs test-surface-pad.cjs test-controls.cjs test-webgl-depth.cjs test-instrument-layout.cjs; do
+            NODE_PATH="$RUNNER_TEMP/web-test/node_modules" node "Source/vendor/pulso/common/tools/web/$test" "dist/web/$PRODUCT" || failed=1
+          done
+          if [ -f web/test-layout.cjs ]; then
+            NODE_PATH="$RUNNER_TEMP/web-test/node_modules" node web/test-layout.cjs "dist/web/$PRODUCT" || failed=1
+          fi
+          exit "$failed"
+      - name: Save browser previews
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ inputs.slug }}-browser-previews
+          path: ${{ runner.temp }}/browser-previews/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ inputs.slug }}-web
+          path: dist/*-Web-WAM.zip
           if-no-files-found: error

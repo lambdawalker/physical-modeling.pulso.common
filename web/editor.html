@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pulso · Instrument</title>
+<link rel="stylesheet" href="editor.css">
+<main><header><h1>Pulso</h1><button id=start>Start instrument</button><button id=stop disabled>Stop sound</button><label class=view-picker>View <select id=view disabled><option value=native>Native UI</option><option value=html>HTML + WebGL</option></select></label><details class=more-actions><summary>More</summary><div><button id=import disabled>Import WAV</button><input id=wav type=file accept=".wav,audio/wav"><button id=fullscreen>Full screen</button><button id=save disabled>Save preset</button><button id=load disabled>Load preset</button><input id=preset type=file accept=".json"><a href="wam.html">Plain HTML / WAM</a><p id=metrics></p></div></details></header>
+<section class="midi-controls" aria-label="MIDI input"><button id=midi disabled aria-pressed="false">Connect MIDI</button><select id=midi-input disabled aria-label="MIDI input device"><option value=all>All MIDI inputs</option></select><span id=midi-status role=status>Web MIDI · keyboard input</span></section>
+<p id=status role=status>Native controls, physical models and 3D interaction.</p>
+<div id=viewport><canvas id=canvas width=1120 height=800 tabindex=0 aria-label="Instrument editor: playable 3D model, controls and piano"></canvas></div>
+<small class=native-help>Drag the stage to orbit, scroll to zoom. Click a value to type. Kits saved from the native Library stay in this browser. On narrow screens, scroll horizontally to reach the full editor.</small>
+</main>
+<script type=module>
+import {connectMidiUI} from './midi-input.js';
+import Pulso from './index.js';
+import descriptor from './config.js';
+import {initializeWamHost} from './sdk/index.js';
+import {mountNativeEditor} from './native-editor.js';
+import {mountHtmlEditor} from './html-editor.js';
+let canvas=document.querySelector('canvas');
+const status=document.querySelector('#status'),start=document.querySelector('#start'),stop=document.querySelector('#stop');
+document.title=descriptor.name+' · Pulso';document.querySelector('h1').textContent=descriptor.name;
+let context,plugin,view,muted=false;
+const selector=document.querySelector('#view');selector.value=new URLSearchParams(location.search).get('view')==='html'?'html':'native';document.body.dataset.view=selector.value;
+async function mount(){
+ selector.disabled=true;view?.dispose();view=null;const viewport=document.querySelector('#viewport');viewport.replaceChildren();viewport.className=selector.value;document.body.dataset.view=selector.value;
+ let measured=0,frames=0,firstFrame=true;
+ const options={report,onFileRequest:()=>document.querySelector('#wav').click(),onFrame:(ms,api)=>{measured+=ms;++frames;if(firstFrame||frames===30){document.querySelector('#metrics').textContent=`${api} · ${context.sampleRate} Hz · ${(measured/frames).toFixed(1)} ms CPU / drawn frame`;frames=0;measured=0;firstFrame=false;}}};
+ if(selector.value==='html')view=await mountHtmlEditor(plugin,viewport,options);
+ else{canvas=document.createElement('canvas');canvas.tabIndex=0;canvas.setAttribute('aria-label','Native instrument editor');viewport.append(canvas);view=await mountNativeEditor(plugin,canvas,options);}
+ canvas=viewport.querySelector('canvas');
+ const url=new URL(location);url.searchParams.set('view',selector.value);history.replaceState(null,'',url);selector.disabled=false;
+}
+selector.onchange=async()=>{try{status.textContent='Switching view…';await mount();status.textContent='Ready';}catch(error){report(error);selector.disabled=false;}};
+const report=error=>status.textContent=error.message||String(error);
+const panic=()=>{view?.releasePerformance?.();view?.releaseKeyboard?.();if(!plugin)return;plugin.audioNode.clearEvents();for(let ch=0;ch<16;ch++)plugin.audioNode.scheduleEvents({type:'wam-midi',time:context.currentTime,data:{bytes:[0xb0|ch,120,0]}});};
+start.onclick=async()=>{start.disabled=true;try{
+ context??=new AudioContext({latencyHint:'interactive'});await context.resume();
+ if(!plugin){status.textContent='Loading instrument…';const [group]=await initializeWamHost(context);plugin=await Pulso.createInstance(group,context);plugin.audioNode.connect(context.destination);}
+ await mount();document.querySelector('#save').disabled=false;document.querySelector('#load').disabled=false;
+ status.textContent='Ready';start.hidden=true;stop.disabled=false;document.querySelector('#midi').disabled=false;document.querySelector('#import').disabled=false;canvas?.focus({preventScroll:true});
+}catch(error){report(error);start.disabled=false;}};
+stop.onclick=async()=>{muted=!muted;panic();if(muted)await context.suspend();else await context.resume();stop.textContent=muted?'Resume audio':'Stop sound';canvas?.focus({preventScroll:true});};
+const midi=connectMidiUI({button:document.querySelector('#midi'),select:document.querySelector('#midi-input'),status:document.querySelector('#midi-status'),send:(...data)=>view?.midi(...data),panic,canPlay:()=>!muted&&!document.hidden&&context?.state==='running'});
+document.querySelector('#import').onclick=()=>document.querySelector('#wav').click();
+document.querySelector('#wav').onchange=async event=>{try{const file=event.target.files[0];if(!file)return;if(file.size>33554432)throw Error('Choose a WAV smaller than 32 MiB');await plugin.audioNode.editorRequest('impulse',{bytes:new Uint8Array(await file.arrayBuffer())});status.textContent='WAV sent to impulse loader';}catch(error){report(error);}finally{event.target.value='';}};
+document.querySelector('#save').onclick=async()=>{try{const state=await plugin.audioNode.getState();const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));link.download=descriptor.name+'-preset.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);}catch(error){report(error);}};
+document.querySelector('#load').onclick=()=>document.querySelector('#preset').click();
+document.querySelector('#preset').onchange=async event=>{try{const file=event.target.files[0];if(!file)return;if(file.size>8388608)throw Error('Preset is too large');const state=JSON.parse(await file.text());if(state.schema!==1||state.product!==descriptor.identifier)throw Error('Choose a preset for '+descriptor.name);await plugin.audioNode.setState(state);await view?.update();status.textContent='Preset loaded';}catch(error){report(error);}finally{event.target.value='';}};
+document.querySelector('#fullscreen').onclick=()=>document.querySelector('#viewport').requestFullscreen().catch(report);
+window.addEventListener('blur',panic);
+document.addEventListener('visibilitychange',()=>{if(!context)return;if(document.hidden){panic();context.suspend();}else if(!muted)context.resume();});
+window.addEventListener('pagehide',()=>{midi.dispose();view?.dispose();plugin?.audioNode.destroy();context?.close();});
+</script></html>

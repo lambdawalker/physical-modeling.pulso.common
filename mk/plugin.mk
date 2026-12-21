@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Included from the instrument Source/Makefile after PRODUCT and PRODUCT_MACRO.
-.DEFAULT_GOAL := vst3
+.DEFAULT_GOAL := all
 PULSO_COMMON := vendor/pulso/common
 FILES_UI = Editor.cpp $(PULSO_COMMON)/src/file_drag.cpp
 ifeq ($(PORTABLE_UI),1)
@@ -20,16 +20,25 @@ ifeq ($(MULTI),1)
 NAME = $(PRODUCT)Multi
 DPF_BUILD_DIR = build-multi
 endif
-ifeq ($(PULSO_VERSIONED_VST3),1)
 # macOS ships GNU Make 3.81, which predates the file function.
 PULSO_VERSION := $(strip $(shell cat ../VERSION))
 ifeq ($(PULSO_VERSION),)
-$(error Expected a VST3 version in ../VERSION)
+$(error Expected a plug-in version in ../VERSION)
 endif
+ifneq ($(filter 1,$(PULSO_VERSIONED_VST3) $(PULSO_CLAP_ONLY)),)
 NAME := $(NAME)-$(PULSO_VERSION)
 endif
+ifeq ($(PULSO_CLAP_ONLY),1)
+DPF_BUILD_DIR := $(DPF_BUILD_DIR)-clap
+endif
 include DPF/Makefile.plugins.mk
-all: vst3
+all: vst3 clap-versioned
+.PHONY: clap-versioned
+# Both invocations share DPF's UI archive. Finish the first format before
+# starting recursive make, otherwise parallel jobs can rebuild it while linking.
+clap-versioned: vst3
+	$(MAKE) clap PULSO_CLAP_ONLY=1
+BUILD_CXX_FLAGS += -DPULSO_CLAP_VERSION=\"$(PULSO_VERSION)\"
 BUILD_CXX_FLAGS += -std=c++20 -I$(PULSO_COMMON)/include
 ifeq ($(PORTABLE_UI),1)
 BUILD_CXX_FLAGS += -D$(PRODUCT_MACRO)_PORTABLE_UI -DNOMINMAX

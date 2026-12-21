@@ -4,6 +4,7 @@
 // Include after the product's Panel, mesh aliases, fonts and stb_truetype.
 // Rack editors populate the pose here. Hand drums prepare it before paint().
 #include "software_surface.inc"
+#include "web_scene.hpp"
 template<bool PreparePose>
 struct PulsoSoftwareCanvas final : ui::Painter, pm::ui::SoftwareSurface {
     Buffer<uint32_t> under,backdrop;
@@ -31,6 +32,11 @@ struct PulsoSoftwareCanvas final : ui::Painter, pm::ui::SoftwareSurface {
             stroke(u,v,nextX,nextY,color,weight);
             u=nextX;v=nextY;
         }
+    }
+    void bitmap(ui::Rect r,const unsigned* pixels) override {
+        const int x0=pixel(r.x),y0=pixel(r.y),w=pixel(r.x+r.w)-x0,h=pixel(r.y+r.h)-y0;
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++)if(x+x0>=0&&y+y0>=0&&x+x0<screen.w&&y+y0<screen.h)
+            screen[y+y0][x+x0]=pixels[std::min(r.h-1,y*r.h/h)*r.w+std::min(r.w-1,x*r.w/w)];
     }
     int measure(const char* s,ui::Type type) override {
         return int(std::lround(faces[type].width(s)/density));
@@ -82,6 +88,14 @@ struct PulsoSoftwareCanvas final : ui::Painter, pm::ui::SoftwareSurface {
         }
     }
     void paint(Canvas canvas,Workshop& wk,Pose& pose,int active,bool threeD){
+        if(pm::ui::browser::sceneOnly){
+            if constexpr(PreparePose)wk.scene(pose);
+            mesh.build(pose);pm::ui::browser::capture(mesh,ui::stage);
+            [&]<class Work>(Work& work){
+                if constexpr(requires{work.projectExecution(*this,pose,threeD,false);})work.projectExecution(*this,pose,threeD,false);
+            }(wk);
+            return;
+        }
         if(screen.data.empty()||density!=canvas.scale())resize(canvas.scale());
         wk.background(*this,active,threeD);
         if(threeD&&!wk.picking){
