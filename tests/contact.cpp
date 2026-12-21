@@ -19,6 +19,16 @@ int main(){
   impulse+=c.normalSpeed;
  }
  assert(impulse<=5.+1e-9); // 2 + 1.2 + .72 + ... <= 2/(1-.6).
+ // Withdrawing after the second contact suppresses later bounces. An earlier
+ // withdrawal prevents the second; a late one preserves the original trace.
+ m.withdrawAfter=.025;m.withdrawal=200;auto two=resolveContacts(m);assert(two.count==2);
+ assert(two.contacts[1].time==bounce.contacts[1].time);
+ m.withdrawAfter=.006;assert(resolveContacts(m).count==1);
+ // Inward inertia can still carry the mallet into the sheet after withdrawal.
+ m.withdrawAfter=.023;m.withdrawal=20;auto inertia=resolveContacts(m);assert(inertia.count==2);
+ assert(inertia.contacts[1].time>.024&&inertia.contacts[1].normalSpeed<1.2);
+ m.withdrawAfter=1;assert(resolveContacts(m).count==bounce.count);
+ m.withdrawAfter=std::numeric_limits<double>::infinity();
  // Friction changes travel, never the anchor of the first impact.
  m.tangentialSpeed=1;m.direction=0;m.friction=0;
  auto free=resolveContacts(m);m.friction=.1;auto drag=resolveContacts(m);
