@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import {visibleParameters} from './parameter-ui.js';
 export async function createGui(plugin) {
     const host=document.createElement('div'),root=host.attachShadow({mode:'open'});host.tabIndex=0;
     root.innerHTML=`<style>
@@ -35,7 +36,7 @@ export async function createGui(plugin) {
     on(root.querySelector('#file'),'change',async e=>{try{const file=e.target.files[0];if(!file)return;if(file.size>2000000)throw Error('Preset is too large');const state=JSON.parse(await file.text());if(state.schema!==1||state.product!==plugin.descriptor.identifier)throw Error('Choose a preset for this instrument version');stop();await node.setState(state);await controls();status.textContent='Preset loaded';}catch(e){report(e);}});
     const attach=()=>{for(const input of midiAccess.inputs.values())input.onmidimessage=e=>midi(Array.from(e.data));};
     on(root.querySelector('#midi'),'click',async()=>{try{if(!navigator.requestMIDIAccess)throw Error('Hardware MIDI is unavailable in this browser. Use the keyboard above.');midiAccess=await navigator.requestMIDIAccess({sysex:false});attach();midiAccess.onstatechange=()=>{stop();attach();};status.textContent='MIDI connected';}catch(e){report(e);}});
-    let info=await node.getParameterInfo(),values=await node.getParameterValues(false);
+    let info=visibleParameters(await node.getParameterInfo(),await node.editorRequest('presentation')),values=await node.getParameterValues(false);
     async function controls(){values=await node.getParameterValues(false);draw();}
     function draw(){controlsAbort.abort();controlsAbort=new AbortController();const list=root.querySelector('.controls'),query=root.querySelector('#search').value.toLowerCase();list.replaceChildren();let count=0;for(const [id,p] of Object.entries(info)){if(!p.label.toLowerCase().includes(query))continue;if(++count>80)continue;const box=document.createElement('div');box.className='control';const label=document.createElement('label');label.textContent=p.label;const range=document.createElement('input'),number=document.createElement('input');range.type='range';number.type='number';for(const input of [range,number]){input.min=p.minValue;input.max=p.maxValue;input.step=p.discreteStep||'any';input.value=values[id].value;input.setAttribute('aria-label',p.label);input.addEventListener('input',()=>{const value=input.valueAsNumber;if(!Number.isFinite(value))return;range.value=number.value=String(value);values[id].value=value;node.setParameterValues({[id]:{id,value,normalized:false}}).catch(report);},{signal:controlsAbort.signal});}box.append(label,range,number,document.createTextNode(' '+p.units));list.append(box);}status.textContent='Showing '+Math.min(count,80)+' of '+count+' matching controls. Search to narrow the list.';}
     on(root.querySelector('#search'),'input',draw);draw();
