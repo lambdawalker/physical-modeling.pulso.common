@@ -111,7 +111,7 @@ struct Piano {
             if(r.w<3)continue;
             if(!dark){r.x++;r.w-=2;}
             auto [midi,shortcut,stroke,phrase,unused,lit,chosen,part]=label(j);
-            char code[5]{};
+            char code[16]{};
             if(book.data){
                 auto route=book.route(midi);
                 if(route.assigned()){
@@ -226,14 +226,14 @@ struct PairPiano {
     static constexpr Dial gestureDial(){
         auto d=dockChoice();d.cc={};return d;
     }
-    static void gesture(theme::Brush& g,int index,int count,const char* label){
+    static void gesture(theme::Brush& g,int index,int count,const char* label,const char* selectorLabel="Gesture"){
         using namespace theme;
-        g.center(dockLabel(0),"Gesture",sand);
+        g.center(dockLabel(0),selectorLabel,sand);
         gestureDial().paint(g,Entry{},-2,index+1,1,count,{});
         g.center(dockChoice().cc,label,teal,tiny);
     }
     void heading(theme::Brush& g,const char* part,const char* name,int midi,char key,
-                 int index,int count)const{
+                 int index,int count,const char* selectorLabel="Gesture")const{
         using namespace theme;
         g.frame(Piano::articulation,surface,10);
         g.button(dockArrow(0),"<");g.button(dockArrow(1),">");
@@ -241,7 +241,7 @@ struct PairPiano {
         std::snprintf(titleText,sizeof titleText,"%s · %s",part,name);
         g.center(dockName,titleText,paper,bold);
         std::snprintf(label,sizeof label,"%d / %c",midi,key);
-        gesture(g,index,count,label);
+        gesture(g,index,count,label,selectorLabel);
     }
     // Compact aliases use the same IDs and edit state as the main panel.
     static void playControl(theme::Brush& g,const Entry& input,int j,const char* label,

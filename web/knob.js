@@ -9,6 +9,11 @@ export function knobGroups(info,pairs){
  }
  return Object.keys(info).filter(id=>!owners.has(id)).map(id=>({id,depth:owners.get(pairs[id])===id?pairs[id]:null}));
 }
+export function valueDecimals(step){
+ if(!(step>0))return 2;
+ for(let digits=0;digits<6;digits++)if(Math.abs(step*10**digits-Math.round(step*10**digits))<1e-8)return digits;
+ return 6;
+}
 export function createKnob({id,depth,info,get,set,register,cc}){
  const card=document.createElement('article');card.className='knob';card.dataset.base=id;
  const title=document.createElement('span');title.className='knob-title';title.textContent=info[id].label;
@@ -33,7 +38,7 @@ export function createKnob({id,depth,info,get,set,register,cc}){
   const release=()=>{pointer=null;card.classList.remove('shift-variation');};
   const widget={update(value){
    const v=Number(value??p.defaultValue),t=Math.max(0,Math.min(1,(v-p.minValue)/(p.maxValue-p.minValue)));
-   if(document.activeElement!==input)input.value=Number(v.toFixed(p.discreteStep?0:2));
+   if(document.activeElement!==input)input.value=Number(v.toFixed(p.discreteStep>0?valueDecimals(p.discreteStep):2));
    dial.style.setProperty('--angle',`${-135+t*270}deg`);dial.setAttribute('aria-valuenow',v);dial.setAttribute('aria-valuetext',outer?`±${v}%`:`${v} ${p.units||''}`);
    if(cc){const number=cc.read(parameter);badge.hidden=number===-2;ccNumber.textContent=number>=0?number:'--';badge.classList.toggle('unassigned',number<0);badge.setAttribute('aria-label',`${p.label}: ${number>=0?'CC '+number:'unassigned CC'}. Assign controller`);}
    input.style.setProperty('--digits',Math.max(1,String(input.value).length));

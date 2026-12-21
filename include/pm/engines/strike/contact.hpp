@@ -61,4 +61,58 @@ inline ContactSequence resolveContacts(ContactMotion m){
  }
  return out;
 }
+
+// One-dimensional unilateral compliant contact, independent of the receiver.
+// z is penetration in metres (positive into the surface); velocity and applied
+// acceleration are positive towards it. mass is kg, stiffness N/m, damping
+// N*s/m. A negative acceleration withdraws the hand or beater. The caller owns
+// surface geometry, modal coupling, contact lifetime and any tangential motion.
+struct Contact {
+    double z=0,velocity=0,mass=.04,stiffness=8000,damping=8;
+    double force=0,impulse=0;
+    double forceLimit=300;
+    static constexpr int maxSubsteps=32;
+
+    void reset(double penetration=0,double speed=0){
+        z=std::isfinite(penetration)?penetration:0;
+        velocity=std::isfinite(speed)?speed:0;
+        force=impulse=0;
+    }
+    // Returns the mean normal force over dt. The nonnegative force cannot
+    // pull the receiver, and its impulse is bounded by forceLimit*dt.
+    // Backward Euler in the contact branch remains stable for stiff contacts;
+    // bounded substeps reduce rate-dependent numerical damping. No allocation.
+    double tick(double dt,double acceleration=0,bool insideSurface=true){
+        force=impulse=0;
+        if(!std::isfinite(dt)||dt<=0||!std::isfinite(acceleration)||
+           !std::isfinite(z)||!std::isfinite(velocity)||
+           !std::isfinite(mass)||mass<=0||!std::isfinite(stiffness)||stiffness<0||
+           !std::isfinite(damping)||damping<0||!std::isfinite(forceLimit)||forceLimit<0){
+            reset();return 0;
+        }
+        double frequency=std::sqrt(stiffness/mass);
+        int count=std::isfinite(frequency)?int(std::clamp(std::ceil(dt*frequency*4),1.,double(maxSubsteps))):maxSubsteps;
+        double h=dt/count;
+        for(int i=0;i<count;i++){
+            double freeVelocity=velocity+h*acceleration;
+            double penetration=z+h*freeVelocity;
+            double load=0;
+            if(insideSurface&&penetration>0){
+                // Divide first by the mass to keep the implicit denominator
+                // well scaled. A separating contact releases without tension.
+                double k=stiffness/mass,c=damping/mass;
+                double response=(k*penetration+c*freeVelocity)/(1+h*c+h*h*k);
+                load=std::clamp(mass*response,0.,forceLimit);
+            }
+            velocity=freeVelocity-h*load/mass;
+            z+=h*velocity;
+            if(!std::isfinite(z)||!std::isfinite(velocity)||!std::isfinite(load)){
+                reset();return 0;
+            }
+            impulse+=h*load;
+        }
+        force=impulse/dt;
+        return force;
+    }
+};
 } // namespace pm::engines::strike

@@ -6,6 +6,7 @@ export function mountStudio(host,{info,get,set,knob,clearKnobs,action,choose,req
  let schema,slot=0,count=0,section='Bodies',active=false,signature='',abort=new AbortController(),frame=0,lastFrame=0,disposed=false;
  let importMessage='',importing=false;
  const field=key=>schema?.fields[key],id=key=>field(key)?.id,value=key=>Number(get(id(key))??0);
+ const available=key=>{const parameter=info[id(key)];return !!parameter&&!parameter.hidden&&!parameter.readOnly&&parameter.enabled!==false;};
  const $=selector=>host.querySelector(selector),on=(el,type,fn,options={})=>el?.addEventListener(type,fn,{...options,signal:abort.signal});
  const element=(tag,className,text)=>{const el=document.createElement(tag);if(className)el.className=className;if(text!==undefined)el.textContent=text;return el;};
  const note=text=>element('p','studio-note',text);
@@ -42,8 +43,9 @@ export function mountStudio(host,{info,get,set,knob,clearKnobs,action,choose,req
    on(b,'keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const next=e.key==='Home'?0:e.key==='End'?tabs.length-1:(tabs.indexOf(name)+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;show(tabs[next]);host.querySelector('[role=tab][aria-selected=true]').focus();});nav.append(b);}
   host.append(nav);const content=element('div','studio-content');content.id='studio-content';content.setAttribute('role','tabpanel');content.setAttribute('aria-labelledby','studio-tab-'+section.toLowerCase());host.append(content);
   if(section==='Bodies'){
-   const toggles=row();controls(toggles,['radiation','sympathy','persistence','damper']);content.append(toggles);
-   const body=row('studio-body-grid');body.append(dial('pressure','Pad pressure'),pad());content.append(body);
+   const hasPad=['damper','pressure','rest_part','rest_x','rest_y'].every(available)&&Number.isFinite(info[id('rest_part')].maxValue)&&info[id('rest_part')].maxValue>=1;
+   const toggles=row();controls(toggles,['radiation','sympathy','persistence',...(hasPad?['damper']:[])]);content.append(toggles);
+   if(hasPad){const body=row('studio-body-grid');body.append(dial('pressure','Pad pressure'),pad());content.append(body);}
    const links=row();bodyLinks.forEach(([label,target])=>links.append(button(label,()=>choose(target))));content.append(links,note(`Physical properties use the selected ${noun}’s controls.`));
   }else if(section==='Contact'){
    content.append(element('h3','',contactTitle),note(contactText));

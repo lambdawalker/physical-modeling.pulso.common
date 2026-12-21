@@ -15,7 +15,7 @@ void browserPiano() override {
     auto book=panel.book();
     for(int n=0;n<128;++n){
         auto label=panel.pianoLabel(n);
-        char code[8]{};
+        char code[16]{};
         auto route=book.route(label.midi);
         if(route.assigned()){
             label.part=route.part;label.unused=label.phrase=false;label.chosen=label.part==selected;
