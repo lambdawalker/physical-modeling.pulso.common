@@ -99,7 +99,7 @@ export function mountExecutionEditor(root,view,releasePiano=()=>{}){
  on($('.name'),'input',()=>{sendName(27,$('.name').value);refresh();});
  on($('.layout-name'),'input',()=>{sendName(28,$('.layout-name').value);refresh();});
  on($('.save'),'click',()=>{if((state.copy&&!/^[ -~]{1,24}$/.test($('.name').value))||(state.copyLayout&&!/^[ -~]{1,24}$/.test($('.layout-name').value))){$('.error').textContent='Use 1–24 printable ASCII characters for names.';return;}if(state.copy)sendName(27,$('.name').value);if(state.copyLayout)sendName(28,$('.layout-name').value);action(29);});
- on($('.audition'),'click',()=>action(30));on($('.scene'),'click',()=>{const stage=root.querySelector('.stage-panel');if(stage)stage.open=true;action(31,1);root.querySelector('canvas')?.scrollIntoView({block:'center'});});on(sceneBar.querySelector('button'),'click',()=>action(31,0));
+ on($('.audition'),'click',()=>action(30));on($('.scene'),'click',()=>{const stage=root.querySelector('.stage-panel');if(stage)stage.open=true;action(31,1);(root.querySelector('.stage-canvas')||root.querySelector('canvas'))?.scrollIntoView({block:'center'});});on(sceneBar.querySelector('button'),'click',()=>action(31,0));
  on($('.execution-fields'),'wheel',e=>{if(!e.ctrlKey)return;const card=e.target.closest('[data-field]');if(!card)return;e.preventDefault();let id=Number(card.dataset.field);if(e.shiftKey&&valid(state.specs[id].variation))id=state.specs[id].variation;setField(id,state.values[id]+(e.deltaY<0?1:-1)*(state.specs[id].step||1));},{passive:false});
  on(root.querySelector('canvas'),'pointerup',()=>{if(state?.scene)refresh();});
  const piano=root.querySelector('.piano'),open=button=>{view.releaseKeyboard();releasePiano();action(20,Number(button.dataset.midi));};

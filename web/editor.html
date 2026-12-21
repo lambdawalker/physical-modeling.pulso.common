@@ -20,10 +20,10 @@ const status=document.querySelector('#status'),start=document.querySelector('#st
 document.title=descriptor.name+' · Pulso';document.querySelector('h1').textContent=descriptor.name;
 let context,plugin,view,muted=false;
 const selector=document.querySelector('#view');selector.value=new URLSearchParams(location.search).get('view')==='html'?'html':'native';document.body.dataset.view=selector.value;
-let measured=0,frames=0;
 async function mount(){
  selector.disabled=true;view?.dispose();view=null;const viewport=document.querySelector('#viewport');viewport.replaceChildren();viewport.className=selector.value;document.body.dataset.view=selector.value;
- const options={report,onFileRequest:()=>document.querySelector('#wav').click(),onFrame:(ms,api)=>{measured+=ms;if(++frames===30){document.querySelector('#metrics').textContent=`${api} · ${context.sampleRate} Hz · ${(measured/frames).toFixed(1)} ms CPU / drawn frame`;frames=0;measured=0;}}};
+ let measured=0,frames=0,firstFrame=true;
+ const options={report,onFileRequest:()=>document.querySelector('#wav').click(),onFrame:(ms,api)=>{measured+=ms;++frames;if(firstFrame||frames===30){document.querySelector('#metrics').textContent=`${api} · ${context.sampleRate} Hz · ${(measured/frames).toFixed(1)} ms CPU / drawn frame`;frames=0;measured=0;firstFrame=false;}}};
  if(selector.value==='html')view=await mountHtmlEditor(plugin,viewport,options);
  else{canvas=document.createElement('canvas');canvas.tabIndex=0;canvas.setAttribute('aria-label','Native instrument editor');viewport.append(canvas);view=await mountNativeEditor(plugin,canvas,options);}
  canvas=viewport.querySelector('canvas');
