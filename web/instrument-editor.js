@@ -81,6 +81,7 @@ export async function mountInstrument(plugin,root,options={},config={}){
  cleanup.push(()=>clearTimeout(cameraTimer));
  const valid=c=>c&&['yaw','pitch','zoom','x','y'].every(k=>Number.isFinite(c[k]))&&typeof c.focus==='boolean';
  function restore(c){if(!valid(c))return;restoring=true;command('orbit',c.yaw,c.pitch);command('zoom',c.zoom,+c.focus);command('pan',c.x,c.y);restoring=false;}
+ function focusPortrait(){restore(landscape);if(!layout.camera?.focus)command('focus');}
  function saveCamera(){if(cameraStamp)try{localStorage.setItem(storageKey+'-camera-v1',cameraStamp);}catch{}}
  function remember(){if(!cameraReady||restoring||!valid(layout?.camera))return;if(!inPortrait)landscape={...layout.camera};const next=JSON.stringify({landscape,portrait:inPortrait?layout.camera:null});if(next===cameraStamp)return;cameraStamp=next;clearTimeout(cameraTimer);cameraTimer=setTimeout(saveCamera,200);}
  function receive(next){
@@ -92,8 +93,8 @@ export async function mountInstrument(plugin,root,options={},config={}){
  }
  view=await mountNativeEditor(plugin,$('canvas'),{...options,sceneOnly:true,onLayout:receive,onSnapshot:snapshot=>{values=snapshot;refresh();update();keyboard?.update();},onMidi:(s,k,v)=>{keyboard?.midi(s,k,v);options.onMidi?.(s,k,v);}});
  cleanup.push(()=>view.dispose());keyboard=mountPiano(root,view,plugin.descriptor.name,{configureOnKey:true});cleanup.push(()=>keyboard.dispose());profiles=config.mountExecution?.(root,view,()=>keyboard.release());cleanup.push(()=>profiles?.dispose());view.editor._pulso_ui_layout(1);ready=true;draw();
- let saved;try{saved=JSON.parse(localStorage.getItem(storageKey+'-camera-v1'));}catch{}landscape=valid(saved?.landscape)?saved.landscape:layout.camera;restore(inPortrait?(valid(saved?.portrait)?saved.portrait:{...landscape,focus:true}):landscape);cameraReady=true;
- on(portrait,'change',()=>{const next=portrait.matches;if(next===inPortrait)return;if(next)landscape={...layout.camera};inPortrait=next;restore(next?{...landscape,focus:true}:landscape);remember();});
+ let saved;try{saved=JSON.parse(localStorage.getItem(storageKey+'-camera-v1'));}catch{}landscape=valid(saved?.landscape)?saved.landscape:layout.camera;if(inPortrait&&!valid(saved?.portrait))focusPortrait();else restore(inPortrait?saved.portrait:landscape);cameraReady=true;
+ on(portrait,'change',()=>{const next=portrait.matches;if(next===inPortrait)return;if(next)landscape={...layout.camera};inPortrait=next;if(next)focusPortrait();else restore(landscape);remember();});
  const resize=new ResizeObserver(()=>{const box=$('.stage-canvas'),canvas=$('canvas'),ratio=view.editor._pulso_ui_scene_width()/Math.max(1,view.editor._pulso_ui_scene_height());canvas.style.width=Math.max(box.clientWidth,box.clientHeight*ratio)+'px';});resize.observe($('.stage-canvas'));
  cleanup.push(()=>resize.disconnect());
  on($('.stage-panel'),'toggle',()=>{root.classList.toggle('stage-collapsed',!$('.stage-panel').open);view.setSceneVisible($('.stage-panel').open);try{localStorage.setItem(storageKey+'-stage-collapsed',String(!$('.stage-panel').open));}catch{}});try{if(localStorage.getItem(storageKey+'-stage-collapsed')==='true')$('.stage-panel').open=false;}catch{}

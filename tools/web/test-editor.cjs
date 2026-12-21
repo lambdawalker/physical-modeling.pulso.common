@@ -72,7 +72,9 @@ const server=http.createServer((req,res)=>{
    if(await page.evaluate(()=>window.audioProbe.peak>1e-6)){htmlSurface=true;break;}
   }
   assert(htmlSurface,'WebGL surface coordinates must reach the native picker and audio engine');
-  const value=page.locator('.knob input').first();const id=await value.getAttribute('data-parameter');
+  // Exercise retained tuning, not the first card (which can be a level/mute).
+  const tuning=['Cuero','Dueto'].includes(product)?'1':'0';
+  const value=page.locator(`.controls-panel .knob input[data-parameter="${tuning}"]`);const id=await value.getAttribute('data-parameter');
   const minimum=await value.getAttribute('min');await value.fill(minimum);await value.press('Enter');
   await page.waitForFunction(async({id,minimum})=>(await window.testNode.getParameterValues(false,id))[id].value===Number(minimum),{id,minimum});
   await page.evaluate(()=>window.audioProbe.peak=0);await page.locator(`.piano button[data-midi="${['Foundry','Madera'].includes(await page.locator('h1').textContent())?60:36}"]`).click();
