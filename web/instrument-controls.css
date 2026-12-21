@@ -3,7 +3,7 @@
 .pulso-instrument,.pulso-controls{--teal:#44dec8;--amber:#ffc477;--paper:#e3e2e6;--well:#0c0f11;--surface:#191b1d;color:var(--paper);font-family:system-ui,sans-serif}
 .knob.pulso-knob{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;min-width:0;min-height:0;padding:6px 4px;border:0;border-radius:0;background:transparent;box-shadow:none;text-align:center}
 .pulso-knob [hidden]{display:none!important}
-.pulso-knob .knob-title{font:600 13px/18px system-ui,sans-serif!important;min-height:18px!important;max-width:100%;display:block;color:var(--paper,#e3e2e6);overflow-wrap:normal}
+.pulso-knob .knob-title{font:600 13px/18px system-ui,sans-serif!important;min-height:36px!important;max-width:100%;display:flex;align-items:flex-end;justify-content:center;color:var(--paper,#e3e2e6);overflow-wrap:normal}
 .pulso-knob .knob-slot{font:10px ui-monospace,monospace;margin-left:3px;color:var(--teal,#44dec8)}
 .pulso-knob .knob-assignments{display:flex;align-items:center;justify-content:center;gap:0;min-height:24px;height:auto;max-width:100%;border-radius:3px;background:#303335;overflow:visible}
 .pulso-knob .knob-assignments:empty{display:none}

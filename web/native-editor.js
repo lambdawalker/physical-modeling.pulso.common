@@ -17,7 +17,11 @@ export async function mountNativeEditor(plugin,canvas,{report=console.error,onFi
  const width=matchMedia('(max-width:700px)').matches?840:1120,height=width*5/7;
  canvas.width=width;canvas.height=height;editor._pulso_ui_scene_mode(Number(sceneOnly));editor._pulso_ui_init(width,height,context.sampleRate);
  let disposed=false,sceneVisible=true,sceneInView=true,lastValues,frame=0,lastFrame=0,revision=-1,image;
- const visibility=sceneOnly?new IntersectionObserver(entries=>{sceneInView=entries[0].isIntersecting;}):null;
+ const visibility=sceneOnly?new IntersectionObserver(entries=>{
+  // Layout can queue offscreen and onscreen transitions in one batch.
+  // Apply them in order so an earlier hidden rect cannot freeze a visible stage.
+  for(const entry of entries)sceneInView=entry.isIntersecting;
+ }):null;
  // Track the visible aperture, not the enlarged cover canvas. Resizing and
  // scrolling must suspend only when the actual stage leaves the viewport.
  visibility?.observe(canvas.closest('.stage-canvas')||canvas);
