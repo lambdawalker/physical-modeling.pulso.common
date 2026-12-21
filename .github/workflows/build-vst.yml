@@ -247,6 +247,7 @@ jobs:
           source "$RUNNER_TEMP/web-toolchain/emsdk/emsdk_env.sh"
           scripts/web.sh --sdk "$RUNNER_TEMP/web-toolchain/wam-sdk"
           common=Source/vendor/pulso/common
+          if [ -f web/test-schema.mjs ]; then node web/test-schema.mjs "dist/web/$PRODUCT"; fi
           c++ -std=c++20 -O2 -fPIC -shared -DDGL_USE_FILE_BROWSER -DDISTRHO_PLUGIN_TARGET_STATIC \
             -ISource -ISource/DPF/distrho -I"$common/include" "Source/$PRODUCT.cpp" "$common/web/bridge.cpp" -o "$RUNNER_TEMP/native.so"
           node "$common/tools/web/test-engine.mjs" "dist/web/$PRODUCT" "$RUNNER_TEMP/wasm.f32"
@@ -260,14 +261,14 @@ jobs:
         run: |
           npm install --no-save --prefix "$RUNNER_TEMP/web-test" playwright@1.51.1
           "$RUNNER_TEMP/web-test/node_modules/.bin/playwright" install --with-deps chromium
-          NODE_PATH="$RUNNER_TEMP/web-test/node_modules" node Source/vendor/pulso/common/tools/web/test.cjs "dist/web/$PRODUCT"
-          NODE_PATH="$RUNNER_TEMP/web-test/node_modules" node Source/vendor/pulso/common/tools/web/test-editor.cjs "dist/web/$PRODUCT"
-          NODE_PATH="$RUNNER_TEMP/web-test/node_modules" node Source/vendor/pulso/common/tools/web/test-concentric.cjs "dist/web/$PRODUCT"
-          NODE_PATH="$RUNNER_TEMP/web-test/node_modules" node Source/vendor/pulso/common/tools/web/test-cc-portrait.cjs "dist/web/$PRODUCT"
-          NODE_PATH="$RUNNER_TEMP/web-test/node_modules" node Source/vendor/pulso/common/tools/web/test-performance.cjs "dist/web/$PRODUCT"
+          failed=0
+          for test in test.cjs test-editor.cjs test-concentric.cjs test-cc-portrait.cjs test-performance.cjs; do
+            NODE_PATH="$RUNNER_TEMP/web-test/node_modules" node "Source/vendor/pulso/common/tools/web/$test" "dist/web/$PRODUCT" || failed=1
+          done
           if [ -f web/test-layout.cjs ]; then
-            NODE_PATH="$RUNNER_TEMP/web-test/node_modules" node web/test-layout.cjs "dist/web/$PRODUCT"
+            NODE_PATH="$RUNNER_TEMP/web-test/node_modules" node web/test-layout.cjs "dist/web/$PRODUCT" || failed=1
           fi
+          exit "$failed"
       - name: Save browser previews
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

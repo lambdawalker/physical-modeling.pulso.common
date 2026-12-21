@@ -28,18 +28,19 @@ try{const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:t
  await assign(depth,0);await send(0,127);if(!transient)assert.equal((await read())[depth].value,100);await assign(depth,119);await send(119,0);if(!transient)assert.equal((await read())[depth].value,0);
  await badge(depth).click();await dialog.locator('input').press('Delete');await dialog.waitFor({state:'hidden'});assert.equal(await badge(depth).textContent(),'CC --');
  // Restore a real factory route, not just an originally unassigned control.
- // Foundry's Classic position was retired; Mallet angle retains factory CC21.
- const [factoryId,factoryCC]=({Foundry:['9',21],Madera:['3',20],Cuero:['4',20],Dueto:['4',20],Chispa:['9',20],Semilla:['8',20],Surco:['4',20]})[product];
+ // Foundry's Classic position and Cuero's strike radius are retired.
+ // Use Mallet angle (CC21) and Cuero Level (CC7), which remain visible.
+ const [factoryId,factoryCC]=({Foundry:['9',21],Madera:['3',20],Cuero:['7',7],Dueto:['4',20],Chispa:['9',20],Semilla:['8',20],Surco:['4',20]})[product];
  const label=await page.evaluate(async id=>(await window.testNode.getParameterInfo())[id].label,factoryId);
  await page.locator('input[type=search]').fill(label);await assign(factoryId,89);await badge(factoryId).click();await dialog.getByRole('button',{name:'Restore factory'}).click();await dialog.waitFor({state:'hidden'});assert.equal(await badge(factoryId).textContent(),`CC ${factoryCC}`,'Reset restores native factory route');
  await page.getByRole('button',{name:'All',exact:true}).click();
- const productLayout=await page.locator('.foundry-instrument').count()>0;
+ const productLayout=await page.locator('.foundry-instrument,.cuero-instrument').count()>0;
  for(const width of [320,390,430]){await page.setViewportSize({width,height:844});await page.evaluate(()=>scrollTo(0,0));await page.waitForTimeout(150);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'No page overflow at '+width);
   if(productLayout){assert((await page.locator('.controls-panel .knob').count())>12);await badge(base).scrollIntoViewIfNeeded();assert(await badge(base).isVisible());await page.locator('.piano-dock').scrollIntoViewIfNeeded();}
   const box=await page.locator('.piano-dock').boundingBox();assert(box.y>=0&&box.y+box.height<=845,'Keyboard stays reachable');
   if(!productLayout){assert.equal(await page.locator('.knob').count(),4);const control=await badge(base).boundingBox();assert(control.y+control.height<=box.y+1,'First CC badges fit above the piano');}
  }
- await page.locator('.stage-panel>summary').click();assert.equal(await page.locator('.stage-panel').getAttribute('open'),null);await page.locator(productLayout?'.stage-restore':'.stage-panel>summary').click();
+ await page.locator('.stage-panel>summary').click();assert.equal(await page.locator('.stage-panel').getAttribute('open'),null);await page.locator(await page.locator('.stage-restore').count()?'.stage-restore':'.stage-panel>summary').click();
  await page.locator('.piano-bar summary').click();await page.locator('.first-note').focus();assert(await page.locator('.first-note').isVisible(),'Keyboard settings remain visible while typing');await page.locator('.first-note').fill('36');await page.locator('.first-note').press('Tab');await page.locator('.piano-bar summary').click();
  // Restoring the hidden piano's viewport completes on the next animation frame.
  await page.waitForFunction(()=>Math.abs(document.querySelector('.piano').scrollLeft-parseFloat(document.querySelector('.piano [data-index="36"]').style.left))<1);

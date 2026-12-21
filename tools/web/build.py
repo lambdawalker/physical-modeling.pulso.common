@@ -36,7 +36,7 @@ def main():
         '-sINITIAL_MEMORY=67108864','-sALLOW_MEMORY_GROWTH=0','-sSTACK_SIZE=1048576',
         '-sEXPORTED_FUNCTIONS='+json.dumps(['_pulso_'+x for x in EXPORTS]),
         '-sEXPORTED_RUNTIME_METHODS=["UTF8ToString","HEAPF32","FS","ccall"]'],check=True)
-    for f in (COMMON/'web').glob('*.js'):
+    for f in list((COMMON/'web').glob('*.js'))+list((COMMON/'web').glob('*.css')):
         shutil.copy2(f,out/f.name)
     shutil.copy2(COMMON/'web/index.html',out/'wam.html')
     sdk=out/'sdk';sdk.mkdir(exist_ok=True)

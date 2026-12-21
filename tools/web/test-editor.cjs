@@ -55,7 +55,8 @@ const server=http.createServer((req,res)=>{
   // Changing the presentation must preserve the same audio node and values.
   const beforeState=await page.evaluate(async()=>{window.originalNode=window.testNode;return window.testNode.getParameterValues(false);});
   await page.selectOption('#view','html');
-  await page.waitForFunction(()=>document.querySelector('#status').textContent==='Ready');
+  await page.waitForFunction(()=>!document.querySelector('#view').disabled);
+  assert.equal(await page.locator('#status').textContent(),'Ready','Renderer switch failed');
   await page.locator('.knob input').first().waitFor();
   assert(await page.evaluate(()=>window.originalNode===window.testNode),'Switching views must not restart audio');
   assert.deepEqual(await page.evaluate(()=>window.testNode.getParameterValues(false)),beforeState);
@@ -90,7 +91,8 @@ const server=http.createServer((req,res)=>{
   await page.evaluate(()=>(document.querySelector('canvas').getContext('webgl2')||document.querySelector('canvas').getContext('webgl')).getExtension('WEBGL_lose_context').loseContext());
   await page.waitForTimeout(150);await page.evaluate(()=>window.audioProbe.peak=0);await page.locator(`.piano button[data-midi="${['Foundry','Madera'].includes(await page.locator('h1').textContent())?60:36}"]`).click();
   await page.waitForFunction(()=>window.audioProbe.peak>1e-6);
-  await page.selectOption('#view','native');await page.waitForFunction(()=>document.querySelector('#status').textContent==='Ready');
+  await page.selectOption('#view','native');await page.waitForFunction(()=>!document.querySelector('#view').disabled);
+  assert.equal(await page.locator('#status').textContent(),'Ready','Renderer switch failed');
   assert.equal((await page.evaluate(id=>window.testNode.getParameterValues(false,id),id))[id].value,Number(minimum));
   assert.equal(await page.evaluate(()=>window.audioProbe.script),0);assert.equal(await page.evaluate(()=>window.audioProbe.worklet),1);
   assert.deepEqual(errors,[]);console.log(JSON.stringify({product:await page.locator('h1').textContent(),...probe,pixels,mobile,sharedAudio:true,webglFallback:true}));

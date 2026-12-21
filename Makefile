@@ -15,6 +15,7 @@ test: build/core build/adapter build/engines build/studio build/models build/con
 	./build/contact
 	./build/cross-pickup
 	./build/owned-model
+	node tests/test-control-search.mjs
 	PYTHONDONTWRITEBYTECODE=1 $(UV) run -m unittest discover -s tests -p 'test_*.py'
 
 build/studio: tests/studio.cpp $(HEADERS) include/pm/ui/model_panel.inc
