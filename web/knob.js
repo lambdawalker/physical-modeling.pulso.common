@@ -60,7 +60,7 @@ export function createKnob({id,depth,info,get,set,register,cc}){
  // gesture on its original ring even when a finger crosses the center.
  if(depth)control(depth,true);control(id,false);
  // Read the base first, while preserving the outer-first painting order.
- if(depth){readouts.prepend(readouts.lastChild);assignments.prepend(assignments.lastChild);}
+ if(depth){readouts.prepend(readouts.lastChild);if(cc)assignments.prepend(assignments.lastChild);}
  card.append(title,assignments,face,readouts);
  card.addEventListener('wheel',e=>{if(!e.ctrlKey||!e.deltaY)return;e.stopPropagation();if(card.classList.contains('control-inactive'))return;const key=e.shiftKey?depth:id,q=info[key],dial=key===depth?face.querySelector('.dial-outer'):face.querySelector('.dial:not(.dial-outer)');if(!q||dial?.disabled)return;e.preventDefault();set(key,(get(key)??q.defaultValue)-Math.sign(e.deltaY)*(q.discreteStep||(q.maxValue-q.minValue)/100));},{passive:false});
  return card;

@@ -10,3 +10,6 @@
 .execution-editor .base-inactive .dial-inner,.execution-editor .base-inactive .base-readout{opacity:.45}.execution-editor select:disabled,.execution-editor input:disabled{opacity:.5}
 
 .execution-editor .scene{margin:0 0 12px}
+
+/* Reserve the same hint/source row within a category so dials align. */
+.execution-editor .profile-control-detail{height:28px;min-height:28px;display:flex;align-items:center;justify-content:center;width:100%;font-size:10px;line-height:13px}.execution-editor .profile-control-detail .control-hint{min-height:0}

@@ -47,12 +47,14 @@ export function mountExecutionEditor(root,view,releasePiano=()=>{}){
    const group=document.createElement('fieldset'),legend=document.createElement('legend'),grid=document.createElement('div');legend.textContent=name;grid.className='profile-control-grid';group.append(legend);
    if(state.position&&fields.some(({id})=>id===state.position.x)){group.classList.add('position-group');preview.hidden=false;group.append(preview);}
    group.append(grid);
+   const hasDetails=fields.some(({spec})=>valid(spec.selector)||spec.hint);
    for(const {spec:s,id}of fields){
     if(s.toggle){const label=document.createElement('label'),input=document.createElement('input');label.className='profile-switch';input.type='checkbox';input.dataset.editField=id;input.setAttribute('aria-label',s.name);input.onchange=()=>setField(id,Number(input.checked));label.append(document.createTextNode(s.name),input);legend.append(label);continue;}
     const knob=createKnob({id:String(id),depth:valid(s.variation)?String(s.variation):null,info,get:key=>state.values[Number(key)],set:(key,value)=>setField(Number(key),value),register:(key,widget)=>widgets.set(key,widget)});knob.dataset.field=id;
     if(s.choices?.length){const output=document.createElement('output');output.className='execution-choice';knob.querySelector('.knob-readouts').append(output);knob.querySelector('.base-readout').hidden=true;}
-    if(valid(s.selector)){const select=selectField(s.selector,'velocity-source');knob.querySelector('.knob-title').after(select);const incoming=document.createElement('output');incoming.className='incoming-velocity';incoming.textContent='Incoming';knob.append(incoming);}
-    else if(s.hint){const hint=document.createElement('small');hint.className='control-hint';hint.textContent=s.hint;knob.querySelector('.knob-title').after(hint);}
+    const detail=document.createElement('div');detail.className='profile-control-detail';if(hasDetails)knob.querySelector('.knob-title').after(detail);
+    if(valid(s.selector)){const select=selectField(s.selector,'velocity-source');detail.append(select);const incoming=document.createElement('output');incoming.className='incoming-velocity';incoming.textContent='Incoming';knob.append(incoming);}
+    else if(s.hint){const hint=document.createElement('small');hint.className='control-hint';hint.textContent=s.hint;detail.append(hint);}
     grid.append(knob);
    }
    box.append(group);
