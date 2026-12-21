@@ -32,6 +32,10 @@ try{const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:t
  await input.fill('31');await input.press('Enter');await page.waitForFunction(async id=>(await testNode.getParameterValues(false,id))[id].value===31,depth);
  await page.locator('input[type=search]').fill(await outer.getAttribute('aria-label'));await page.waitForTimeout(100);assert.equal(await page.locator(`.dial-outer[data-parameter="${depth}"]`).count(),1,'Searching variation finds its paired control once');
  await page.selectOption('#view','native');await page.waitForFunction(()=>document.querySelector('#status').textContent==='Ready');assert.equal((await read())[depth].value,31);await page.selectOption('#view','html');await page.waitForFunction(()=>document.querySelector('#status').textContent==='Ready');assert.equal((await read())[depth].value,31);
+ // Heterogeneous kits can expose a physical base control with a retired depth.
+ // Render each active slot, including Dueto's bell, against real presentation data.
+ const visible=await page.evaluate(async()=>{const {visibleParameters}=await import('./parameter-ui.js');return visibleParameters(await testNode.getParameterInfo(),await testNode.editorRequest('presentation'));});
+ const slots=page.locator('.slot-strip button');for(let i=0;i<await slots.count();i++){await slots.nth(i).click();await page.getByRole('button',{name:'All',exact:true}).click();const rendered=await page.locator('.knobs [data-parameter],.knobs [data-cc]').evaluateAll(nodes=>nodes.map(n=>n.dataset.parameter??n.dataset.cc));for(const id of rendered)assert(visible[id],`Hidden parameter ${id} must not have a control or CC assignment`);}
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assert.deepEqual(errors,[]);
  if(process.env.SCREENSHOT)await page.screenshot({path:process.env.SCREENSHOT,fullPage:true});console.log(JSON.stringify({product:name,independentRings:true,typing:true,automation:true,recall:true,mobile:true}));
 }finally{await browser.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;server.close();});

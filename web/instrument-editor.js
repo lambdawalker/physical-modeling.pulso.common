@@ -39,6 +39,7 @@ export async function mountInstrument(plugin,root,options={},config={}){
  for(const b of root.querySelectorAll('[data-command]'))if(commands[b.dataset.command]===null)b.hidden=true;
  $('.remove-drum').hidden=commands.count===null;$('.add-drum').hidden=commands.select===null;
  const node=plugin.audioNode,info=visibleParameters(await node.getParameterInfo(),await node.editorRequest('presentation')),entries=knobGroups(info,pairs),report=options.report||console.error;
+ const depths=new Map(entries.map(({id,depth})=>[id,depth]));
  const banks=Array.from({length:4},()=>new Map());let values=[],view,keyboard,profiles,studio,recording,workbench,layout,category='All',all=false,stamp='',surfaceStamp='',ready=false;
  const surfaceOptions=()=>layout?.aim?.surfaces||(typeof config.surfaces==='function'?config.surfaces(layout):config.surfaces||[]);
  const get=id=>values[id],refresh=()=>view?.editor._pulso_ui_layout(0);
@@ -52,7 +53,7 @@ export async function mountInstrument(plugin,root,options={},config={}){
  function knob(id,bank=banks[0]){
   id=String(id);if(!info[id])return document.createElement('span');
   const register=(id,w)=>{if(!bank.has(id))bank.set(id,[]);bank.get(id).push(w);};
-  const card=createKnob({id,depth:pairs[id],info,get,set,cc,register});card.querySelector('.knob-title').textContent=info[id].label.replace(/^(Drum|Slot|Pickup|Bell|Instrument) \d+ /,'');
+  const card=createKnob({id,depth:depths.get(id),info,get,set,cc,register});card.querySelector('.knob-title').textContent=info[id].label.replace(/^(Drum|Slot|Pickup|Bell|Instrument) \d+ /,'');
   const choices=layout?.catalog.choices[id];if(choices){const label=document.createElement('output');label.className='choice-value';card.querySelector('.knob-readouts').append(label);register(id,{update(v){label.textContent=choices[Math.round(v??info[id].defaultValue)-info[id].minValue]||'';},cancel(){}});card.querySelector('.base-readout').hidden=true;}
   return card;
  }
