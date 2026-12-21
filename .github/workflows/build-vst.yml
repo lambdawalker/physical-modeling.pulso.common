@@ -247,6 +247,7 @@ jobs:
           source "$RUNNER_TEMP/web-toolchain/emsdk/emsdk_env.sh"
           scripts/web.sh --sdk "$RUNNER_TEMP/web-toolchain/wam-sdk"
           common=Source/vendor/pulso/common
+          if [ -f web/test-schema.mjs ]; then node web/test-schema.mjs "dist/web/$PRODUCT"; fi
           c++ -std=c++20 -O2 -fPIC -shared -DDGL_USE_FILE_BROWSER -DDISTRHO_PLUGIN_TARGET_STATIC \
             -ISource -ISource/DPF/distrho -I"$common/include" "Source/$PRODUCT.cpp" "$common/web/bridge.cpp" -o "$RUNNER_TEMP/native.so"
           node "$common/tools/web/test-engine.mjs" "dist/web/$PRODUCT" "$RUNNER_TEMP/wasm.f32"

@@ -32,3 +32,11 @@
 .pulso-instrument .control-inactive .dial{cursor:default}
 .pulso-instrument .control-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px 14px;align-items:start}
 @media(max-width:420px){.pulso-instrument .control-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pulso-instrument .knob-title{font-size:12px}}
+/* Override the older generic editor skin without changing other instruments. */
+.pulso-instrument .knob-title{font-size:13px!important;min-height:18px!important;display:block}
+.pulso-instrument .dial circle{transform:none}
+.pulso-instrument .dial-pointer{top:0;left:0;width:100%;height:100%;clip-path:none;transform-origin:50% 50%}
+.pulso-instrument .concentric,.pulso-instrument .knob-face{transform:none}
+.pulso-instrument .knob-readouts .value-prefix,.pulso-instrument .knob-readouts .value-unit{font:inherit}
+.pulso-instrument .knob-readouts input{min-height:22px}
+@media(max-width:420px){.pulso-instrument .knob-title{font-size:12px!important}}
