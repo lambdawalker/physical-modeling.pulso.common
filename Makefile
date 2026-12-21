@@ -6,7 +6,8 @@ COMMON_FLAGS = -std=c++20 -Wall -Wextra -Werror -O2 -fno-exceptions -fno-rtti -I
 HEADERS = $(wildcard include/pm/*/*.hpp include/pm/*/*/*.hpp)
 
 .PHONY: test compare audit graphics drag
-test: build/surface-map build/execution-storage build/execution build/compliant-contact build/core build/adapter build/engines build/studio build/models build/contact build/cross-pickup build/owned-model
+test: build/versioned build/surface-map build/execution-storage build/execution build/compliant-contact build/core build/adapter build/engines build/studio build/models build/contact build/cross-pickup build/owned-model
+	./build/versioned
 	./build/surface-map
 	./build/execution-storage
 	./build/execution
@@ -37,7 +38,8 @@ build/owned-model: tests/owned-model.cpp $(HEADERS)
 build/core: tests/core.cpp $(HEADERS)
 build/engines: tests/engines.cpp $(HEADERS)
 build/adapter: examples/adapter.cpp $(HEADERS)
-build/core build/adapter build/engines build/studio build/models build/contact build/cross-pickup build/owned-model build/execution build/execution-storage build/compliant-contact build/surface-map:
+build/versioned: tests/versioned.cpp $(HEADERS)
+build/versioned build/core build/adapter build/engines build/studio build/models build/contact build/cross-pickup build/owned-model build/execution build/execution-storage build/compliant-contact build/surface-map:
 	mkdir -p build
 	$(CXX) $(CPPFLAGS) $(COMMON_FLAGS) $(CXXFLAGS) -UNDEBUG $< -o $@
 

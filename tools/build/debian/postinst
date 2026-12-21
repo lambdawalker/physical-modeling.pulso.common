@@ -1,0 +1,45 @@
+#!/bin/sh
+set -eu
+[ "$1" = configure ] || exit 0
+. /usr/share/debconf/confmodule
+db_get @package@/vst3-dir
+case "$RET" in /*) ;; *) echo 'Expected an absolute VST3 path' >&2; exit 1 ;; esac
+dir=$(realpath -m -- "$RET")
+src=/usr/lib/@package@/vst3
+state=/var/lib/@package@
+case "$dir" in /|"$src"|"$src"/*|"$state"|"$state"/*) echo "Choose a separate VST3 folder." >&2; exit 1 ;; esac
+mkdir -p -- "$dir" "$state"
+previous=$(cat "$state/vst3-dir" 2>/dev/null || true)
+for plugin in @product@-@version@.vst3 @product@Multi-@version@.vst3; do
+    dest=$dir/$plugin
+    if [ -e "$dest" ] || [ -L "$dest" ]; then
+        target=$(readlink -- "$dest" || true)
+        [ "$target" = "$src/$plugin" ] || [ "$target" = "$state/retained/$plugin" ] || {
+            echo "Cannot replace existing $dest. Move it or select another folder." >&2
+            exit 1
+        }
+    fi
+done
+for plugin in @product@-@version@.vst3 @product@Multi-@version@.vst3; do
+    ln -sfnT -- "$src/$plugin" "$dir/$plugin"
+    if [ -n "$previous" ] && [ "$previous" != "$dir" ] && [ "$(readlink -- "$previous/$plugin")" = "$src/$plugin" ]; then
+        rm -- "$previous/$plugin"
+    fi
+done
+printf '%s\n' "$dir" > "$state/vst3-dir"
+db_get @package@/keep-previous
+if [ "$RET" = false ] && [ -n "$previous" ] && [ -n "${2:-}" ] && dpkg --compare-versions "$2" lt '@version@'; then
+    for name in @product@ @product@Multi; do
+        old="$name-$2.vst3"
+        [ -L "$previous/$old" ] || old="$name.vst3"
+        saved="$state/retained/$old"
+        if [ "$(readlink -- "$previous/$old")" = "$saved" ] &&
+           [ "$(cat "$saved.version" 2>/dev/null || true)" = "$2" ]; then
+            rm -- "$previous/$old"
+            rm -r -- "$saved" "$saved.version"
+        fi
+    done
+fi
+db_set @package@/keep-previous true
+db_fset @package@/keep-previous seen false
+db_stop

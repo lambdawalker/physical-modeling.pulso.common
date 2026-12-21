@@ -57,6 +57,10 @@ jobs:
         run: |
           v=$(cat VERSION)
           [[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          IFS=. read -r major minor patch <<< "$v"
+          for n in "$major" "$minor" "$patch"; do
+            [[ "$n" =~ ^(0|[1-9][0-9]{0,2})$ ]] && ((n <= 255)) || exit 1
+          done
           grep -F "d_version(${v//./,})" "Source/$PRODUCT.cpp"
           grep -F "$PRODUCT $v " Source/standalone/PLAY.txt
           if [[ $GITHUB_REF_TYPE = tag && $GITHUB_REF_NAME != "v$v" ]]; then
@@ -71,6 +75,7 @@ jobs:
           # macOS uses the portable editor, so only the stb headers are needed from bgfx.
           tar --exclude-vcs -cf - Source/DPF Source/vendor/bgfx/3rdparty/stb Source/vendor/pulso |
             tar -xf - -C "$RUNNER_TEMP/native"
+          cp VERSION "$RUNNER_TEMP/transfer/"
           cp Source/vendor/pulso/common/tools/check_vst3.py "$RUNNER_TEMP/transfer/"
       - name: Test release publishing offline
         run: scripts/test-release.sh
@@ -107,6 +112,11 @@ jobs:
           /tmp/check-clap "$(pwd)/bin/${PRODUCT}Multi-$(cat VERSION).clap" "$note"
       - name: Build and smoke-test installers
         run: |
+          suffix=""
+          if grep -q '^PULSO_VERSIONED_VST3 := 1' Source/Makefile; then
+            suffix="-$(cat VERSION)"
+            touch "$RUNNER_TEMP/transfer/versioned"
+          fi
           packaging/linux-windows.sh
           sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y ./dist/*.deb
           uv run scripts/check-vst3.py /usr/lib/vst3
@@ -114,7 +124,7 @@ jobs:
           test -s "/usr/lib/clap/${PRODUCT}Multi-$(cat VERSION).clap"
           SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=dummy "$SLUG" --test
           for plugin in "$PRODUCT" "${PRODUCT}Multi"; do
-            so="/usr/lib/vst3/$plugin.vst3/Contents/x86_64-linux/$plugin.so"
+            so="/usr/lib/vst3/$plugin$suffix.vst3/Contents/x86_64-linux/$plugin$suffix.so"
             test -s "$so"
             ldd "$so" | tee "$RUNNER_TEMP/deps.txt"
             ! grep -q 'not found' "$RUNNER_TEMP/deps.txt" || exit 1
@@ -122,11 +132,11 @@ jobs:
           folder="$RUNNER_TEMP/DAW plug-ins"
           echo "$DEBIAN_PACKAGE $DEBIAN_PACKAGE/vst3-dir string $folder" | sudo debconf-set-selections
           sudo dpkg-reconfigure -f noninteractive "$DEBIAN_PACKAGE"
-          test ! -L "/usr/lib/vst3/$PRODUCT.vst3"
+          test ! -L "/usr/lib/vst3/$PRODUCT$suffix.vst3"
           uv run scripts/check-vst3.py "$folder"
           sudo touch "$folder/other.vst3"
           sudo env DEBIAN_FRONTEND=noninteractive apt-get purge -y "$DEBIAN_PACKAGE"
-          test ! -L "$folder/$PRODUCT.vst3" && test ! -L "$folder/${PRODUCT}Multi.vst3"
+          test ! -L "$folder/$PRODUCT$suffix.vst3" && test ! -L "$folder/${PRODUCT}Multi$suffix.vst3"
           test -f "$folder/other.vst3"
       - name: Include generated fonts and preserve executable permissions
         run: |
@@ -172,6 +182,10 @@ jobs:
       - name: Test installation, audio and uninstall
         shell: pwsh
         run: |
+          $suffix = ""
+          if (Test-Path "$env:RUNNER_TEMP\transfer\versioned") {
+            $suffix = "-" + (Get-Content "$env:RUNNER_TEMP\transfer\VERSION" -Raw).Trim()
+          }
           $setup = Get-Item dist/*-Setup.exe
           $app = "$env:LOCALAPPDATA\Programs\$env:PRODUCT"
           $folder = "$env:RUNNER_TEMP\DAW plug-ins"
@@ -179,8 +193,31 @@ jobs:
           New-Item -Type File -Path "$folder\other.vst3"
           $p = Start-Process -FilePath $setup.FullName -ArgumentList "/S /VST3DIR=`"$folder`"" -PassThru -Wait
           if ($p.ExitCode -ne 0) { throw 'Installation failed' }
-          uv run "$env:RUNNER_TEMP\transfer\check_vst3.py" --load "$folder\${env:PRODUCT}.vst3" "$folder\${env:PRODUCT}Multi.vst3"
+          uv run "$env:RUNNER_TEMP\transfer\check_vst3.py" --load "$folder\${env:PRODUCT}${suffix}.vst3" "$folder\${env:PRODUCT}Multi${suffix}.vst3"
           if ($LASTEXITCODE -ne 0) { throw 'VST3 failed to load' }
+          if ($suffix) {
+            $hive = [Microsoft.Win32.RegistryKey]::OpenBaseKey('CurrentUser', 'Registry32')
+            $keys = $hive.OpenSubKey('Software\Microsoft\Windows\CurrentVersion\Uninstall')
+            $key = $keys.GetSubKeyNames() | Where-Object { $keys.OpenSubKey($_).GetValue('VST3Dir') -eq $folder }
+            if (@($key).Count -ne 1) { throw 'Missing setup registration' }
+            $prior = @("$env:PRODUCT", "$($env:PRODUCT)Multi")
+            foreach ($stem in $prior) {
+              $dir = "$folder\$stem.vst3\Contents\x86_64-win"
+              New-Item -Type Directory -Path $dir -Force
+              Set-Content "$dir\$stem.vst3" -Value 'previous'
+            }
+            foreach ($cleanup in @('', '/REMOVEPREVIOUS')) {
+              $record = $hive.OpenSubKey("Software\Microsoft\Windows\CurrentVersion\Uninstall\$key", $true)
+              $record.SetValue('DisplayVersion', '0.1.0')
+              $record.DeleteValue('VersionedVST3')
+              $record.Close()
+              $p = Start-Process -FilePath $setup.FullName -ArgumentList "/S $cleanup /VST3DIR=`"$folder`"" -PassThru -Wait
+              if ($p.ExitCode -ne 0) { throw 'Upgrade failed' }
+              foreach ($stem in $prior) {
+                if ((Test-Path "$folder\$stem.vst3") -eq [bool]$cleanup) { throw 'Previous VST3 policy failed' }
+              }
+            }
+          }
           $version = ($setup.Name -split '-')[1]
           $clap = "$env:LOCALAPPDATA\Programs\Common\CLAP"
           if (!(Test-Path "$clap\${env:PRODUCT}-$version.clap") -or !(Test-Path "$clap\${env:PRODUCT}Multi-$version.clap")) { throw 'CLAP missing' }
@@ -219,6 +256,21 @@ jobs:
           folder="$RUNNER_TEMP/DAW plug-ins"
           hdiutil attach -quiet -nobrowse -mountpoint "$mount" dist/*.dmg
           "$mount/Install $PRODUCT.app/Contents/MacOS/Setup" --vst3-dir "$folder"
+          if [[ -f "$RUNNER_TEMP/transfer/versioned" ]]; then
+            for stem in "$PRODUCT" "${PRODUCT}Multi"; do
+              old="$folder/$stem.vst3"
+              ditto "$folder/$stem-$(cat VERSION).vst3" "$old"
+              plutil -replace CFBundleVersion -string 0.1.0 "$old/Contents/Info.plist"
+              plutil -replace CFBundleIdentifier -string "music.$SLUG.$stem.vst3" "$old/Contents/Info.plist"
+            done
+            for option in "" --remove-previous; do
+              plutil -replace CFBundleVersion -string 0.1.0 "$HOME/Applications/$PRODUCT.app/Contents/Info.plist"
+              "$mount/Install $PRODUCT.app/Contents/MacOS/Setup" --vst3-dir "$folder" $option
+              for stem in "$PRODUCT" "${PRODUCT}Multi"; do
+                if [[ -z "$option" ]]; then test -d "$folder/$stem.vst3"; else test ! -e "$folder/$stem.vst3"; fi
+              done
+            done
+          fi
           hdiutil detach "$mount"
           uv run scripts/check-vst3.py "$folder"
           clang++ -std=c++20 -O2 -ISource/DPF/distrho/src Source/vendor/pulso/common/tools/check_clap.cpp -o "$RUNNER_TEMP/check-clap"

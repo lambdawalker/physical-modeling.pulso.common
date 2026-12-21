@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import ctypes as ct
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -27,6 +28,27 @@ def module_path(bundle, platform):
     if not binary.is_file() or binary.stat().st_size == 0:
         raise ValueError(f"Missing or empty module {binary}")
     return binary
+
+
+def check_identity(factory, stem):
+    """Read the same class name and identity that the host sees at scan time."""
+    match = re.fullmatch(r"([A-Za-z]+?)(Multi)?-(\d+)\.(\d+)\.(\d+)", stem)
+    if not match:
+        return
+    product, multi, major, minor, patch = match.groups()
+    class Info(ct.Structure):
+        _fields_ = [("cid", ct.c_uint32 * 4), ("count", ct.c_int32),
+                    ("category", ct.c_char * 32), ("name", ct.c_char * 64)]
+    read = ct.CFUNCTYPE(ct.c_int32, ct.c_void_p, ct.c_int32, ct.POINTER(Info))(factory[0][5])
+    info = Info()
+    if read(factory, 0, ct.byref(info)) != 0:
+        raise RuntimeError("Could not read VST3 class information")
+    version = f"{major}.{minor}.{patch}"
+    expected = product + (" Multi " if multi else " ") + version
+    word = int.from_bytes(bytes([0x81 if multi else 0x80, int(major), int(minor), int(patch)]), "big")
+    if info.name.decode() != expected or info.cid[2] != word or not info.cid[3]:
+        raise ValueError(f"Unexpected class for {stem}: {info.name!r} {bytes(info.cid).hex()}")
+    print(expected, bytes(info.cid).hex())
 
 
 def load_module(binary):
@@ -51,6 +73,7 @@ def load_module(binary):
             count = call(factory[0][4])(factory)
             if count < 1:
                 raise RuntimeError("Factory has no classes")
+            check_identity(factory, binary.parents[2].stem)
             print(f"{binary}    {count} classes")
         finally:
             call(factory[0][2])(factory)

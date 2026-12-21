@@ -20,9 +20,15 @@ ifeq ($(MULTI),1)
 NAME = $(PRODUCT)Multi
 DPF_BUILD_DIR = build-multi
 endif
-PULSO_VERSION := $(shell cat ../VERSION)
-ifeq ($(PULSO_CLAP_ONLY),1)
+# macOS ships GNU Make 3.81, which predates the file function.
+PULSO_VERSION := $(strip $(shell cat ../VERSION))
+ifeq ($(PULSO_VERSION),)
+$(error Expected a plug-in version in ../VERSION)
+endif
+ifneq ($(filter 1,$(PULSO_VERSIONED_VST3) $(PULSO_CLAP_ONLY)),)
 NAME := $(NAME)-$(PULSO_VERSION)
+endif
+ifeq ($(PULSO_CLAP_ONLY),1)
 DPF_BUILD_DIR := $(DPF_BUILD_DIR)-clap
 endif
 include DPF/Makefile.plugins.mk
