@@ -78,7 +78,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y g++-14 pkg-config libcairo2-dev libx11-xcb-dev libxext-dev \
-            libxrandr-dev libgl1-mesa-dev libegl1-mesa-dev libasound2-dev fonts-dejavu-core nsis g++-mingw-w64-x86-64-posix
+            libxrandr-dev libgl1-mesa-dev libegl1-mesa-dev libvulkan1 mesa-vulkan-drivers libasound2-dev fonts-dejavu-core nsis g++-mingw-w64-x86-64-posix
       - name: Test pinned libraries
         env:
           CXX: g++-14
@@ -92,6 +92,13 @@ jobs:
           CXX: g++-14
           CC: gcc-14
         run: scripts/build.sh
+      - name: Test native GPU depth rendering
+        run: |
+          if [[ -f Source/build/bgfx.o ]]; then
+            make -C Source/vendor/pulso/common graphics CXX=g++-14 \
+              CPPFLAGS='-I../../bgfx/include' \
+              BGFX_LIBS='../../../build/bgfx.o ../../../build/bimg.o ../../../build/bx.o -Wl,--gc-sections -ldl -pthread -lX11'
+          fi
       - name: Validate CLAP audio and state
         run: |
           c++ -std=c++20 -O2 -ISource/DPF/distrho/src Source/vendor/pulso/common/tools/check_clap.cpp -ldl -o /tmp/check-clap

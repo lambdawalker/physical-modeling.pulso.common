@@ -64,8 +64,17 @@ const server=http.createServer((req,res)=>{
   assert.deepEqual(await page.evaluate(()=>window.testNode.getParameterValues(false)),beforeState);
   await page.waitForFunction(()=>document.querySelector('#metrics').textContent.includes('WebGL'),null,{timeout:15000});
   if(process.env.SCREENSHOT)await page.screenshot({path:process.env.SCREENSHOT,fullPage:true});
-  const stageBounds=await page.locator('canvas').boundingBox();let htmlSurface=false;
-  for(const [u,v]of [[.35,.4],[.65,.4],[.5,.5],[.25,.5],[.75,.5],[.5,.3],[.25,.3],[.75,.3],[.5,.7]]){
+  const stageBounds=await page.locator('canvas').evaluate(canvas=>{
+   const r=canvas.getBoundingClientRect(),clip=canvas.closest('.stage-canvas')?.getBoundingClientRect()||r;
+   const x=Math.max(0,r.left,clip.left),y=Math.max(0,r.top,clip.top),right=Math.min(innerWidth,r.right,clip.right),bottom=Math.min(innerHeight,r.bottom,clip.bottom);
+   return {x,y,width:Math.max(0,right-x),height:Math.max(0,bottom-y)};
+  });let htmlSurface=false;
+  assert(stageBounds.width>0&&stageBounds.height>0,'A visible stage is available for surface picking');
+  const probes=[[.35,.4],[.65,.4],[.5,.5],[.25,.5],[.75,.5],[.5,.3],[.25,.3],[.75,.3],[.5,.7]];
+  // Rack framing and exact-distance microphones can move small playable faces
+  // between the first probes. Search only the visible clipped stage, never UI.
+  for(let y=0;y<7;y++)for(let x=0;x<9;x++)probes.push([.1+.1*x,.15+.1*y]);
+  for(const [u,v]of probes){
    await page.evaluate(()=>{for(let channel=0;channel<16;channel++)window.testNode.scheduleEvents({type:'wam-midi',time:0,data:{bytes:[0xb0|channel,120,0]}});});
    await page.waitForTimeout(150);await page.evaluate(()=>window.audioProbe.peak=0);
    await touchSurface(stageBounds.x+stageBounds.width*u,stageBounds.y+stageBounds.height*v,stageBounds.width*.08);await page.waitForTimeout(100);
