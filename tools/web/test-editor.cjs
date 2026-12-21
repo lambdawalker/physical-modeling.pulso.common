@@ -72,6 +72,12 @@ const server=http.createServer((req,res)=>{
    if(await page.evaluate(()=>window.audioProbe.peak>1e-6)){htmlSurface=true;break;}
   }
   assert(htmlSurface,'WebGL surface coordinates must reach the native picker and audio engine');
+  // Surface picking can select another rack slot. Return to the first slot
+  // before editing its retained tuning parameter.
+  if(await page.locator('.pulso-product').count()){
+   await page.locator('.slot-strip button').first().click();
+   await page.locator('.instrument-tabs button').filter({hasText:/^All$/}).click();
+  }
   // Exercise retained tuning, not the first card (which can be a level/mute).
   const tuning=['Cuero','Dueto'].includes(product)?'1':'0';
   const value=page.locator(`.controls-panel .knob input[data-parameter="${tuning}"]`);const id=await value.getAttribute('data-parameter');
