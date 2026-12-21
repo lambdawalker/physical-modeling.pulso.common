@@ -39,6 +39,39 @@
         write(options.base+pm::model::restX,v(x-restArea.x,restArea.w-1));
         write(options.base+pm::model::restY,v(y-restArea.y,restArea.h-1));
     }
+    bool membraneMode()const{
+        namespace md=pm::model;
+        return options.kind==md::steel||options.kind==md::conga||(options.kind==md::bongo&&options.v[md::restSlot]<3);
+    }
+    // One approximate mode surface for both native and HTML Inspect views.
+    // This illustrates a mode; it is not a measured reconstruction of the mesh.
+    std::array<double,3> modePoint(double a,double b)const{
+        namespace md=pm::model;
+        int k=std::clamp(int(options.v[md::mode])-1,0,15);
+        double x=b*2-1,y=a*2-1,z=0;
+        if(membraneMode()){
+            auto& radial=pm::dsp::modes[k%std::size(pm::dsp::modes)];
+            double az=6.28318531*b;
+            x=a*std::cos(az);y=a*std::sin(az);
+            z=radial.shape[std::clamp(int(a*64),0,64)]*std::cos(radial.m*az+(k==2?1.5708:0));
+        }else{
+            z=std::cos((k%5+1)*3.14159*b)*std::cos((k/5+1)*3.14159*a);
+            if(options.kind==md::bell)x*=.62+.38*a;
+        }
+        return {x,y,z};
+    }
+    template<class Write>
+    void recordingPreset(const MicStrip& m,int j,Write write){
+        if(j<0||j>2)return;
+        constexpr float distance[]={8,90,38},el[]={16,76,24},az[]={0,18,-32};
+        write(m.model,float((j==0?1:2)-m.first));
+        write(m.cm,std::clamp(distance[j],m.minCm,m.maxCm));write(m.axis,j==0?6.f:18.f);
+        write(local(m,fx::polarA),j==1?1.f:2.f);write(local(m,fx::azA),az[j]);
+        write(local(m,fx::elA),el[j]);write(local(m,fx::backA),0.f);
+        write(local(m,fx::muteA),0.f);write(local(m,fx::muteB),0.f);
+        write(local(m,fx::polarB),j==2?2.f:0.f);
+        if(j==2){write(local(m,fx::azB),54);write(local(m,fx::elB),62);write(local(m,fx::cmB),104);}
+    }
     void plot(theme::Brush& g)const{
         using namespace theme;
         namespace md=pm::model;
@@ -57,25 +90,14 @@
             g.text(683,298,"30 Hz",muted,tiny);g.text(866,298,"1 kHz",muted,tiny);g.text(1039,298,"20 kHz",muted,tiny);
         }
         if(!options.enabled(md::modes))return;
-        int k=int(v[md::mode])-1;
-        bool disk=options.kind==md::steel||options.kind==md::conga||
-            (options.kind==md::bongo&&v[md::restSlot]<3);
+        bool disk=membraneMode();
         g.frame({672,314,420,174},well,7);
         g.text(684,334,disk?"MEMBRANE  /  SLOW MOTION":"BODY  /  APPROXIMATE MODE",sand,tiny);
         for(int j=0;j<=18;++j){
             int lx=0,ly=0;
             for(int i=0;i<=64;++i){
-                double a=j/18.,b=double(i)/64.,x=b*2-1,y=a*2-1;
-                double z=0;
-                if(disk){
-                    auto& radial=pm::dsp::modes[k%std::size(pm::dsp::modes)];
-                    double az=6.28318531*b;
-                    x=a*std::cos(az);y=a*std::sin(az);
-                    z=radial.shape[int(a*64)]*std::cos(radial.m*az+(k==2?1.5708:0));
-                }else{
-                    z=std::cos((k%5+1)*3.14159*b)*std::cos((k/5+1)*3.14159*a);
-                    if(options.kind==md::bell)x*=.62+.38*a;
-                }
+                auto point=modePoint(j/18.,double(i)/64.);
+                double x=point[0],y=point[1],z=point[2];
                 double dz=z*std::sin(phase);
                 int px=int(882+130*x+42*y),py=int(411+42*y-12*x-21*dz);
                 if(i)g.line(lx,ly,px,py,dz>=0?teal:amber,1.);
@@ -192,18 +214,7 @@
         }else if(sectionIndex==3){
             if(options.multi&&hit(2,0,155))cycle(md::independentOut);
             if(options.multi&&hit(2,1,155))cycle(md::routing);
-            for(int j=0;j<3;++j){
-                if(hit(3,j,234)){
-                    constexpr float distance[]={8,90,38},el[]={16,76,24},az[]={0,18,-32};
-                    write(m.model,float((j==0?1:2)-m.first));
-                    write(m.cm,std::clamp(distance[j],m.minCm,m.maxCm));write(m.axis,j==0?6.f:18.f);
-                    write(local(m,fx::polarA),j==1?1.f:2.f);write(local(m,fx::azA),az[j]);
-                    write(local(m,fx::elA),el[j]);write(local(m,fx::backA),0.f);
-                    write(local(m,fx::muteA),0.f);write(local(m,fx::muteB),0.f);
-                    write(local(m,fx::polarB),j==2?2.f:0.f);
-                    if(j==2){write(local(m,fx::azB),54);write(local(m,fx::elB),62);write(local(m,fx::cmB),104);}
-                }
-            }
+            for(int j=0;j<3;++j)if(hit(3,j,234))recordingPreset(m,j,write);
             if(hit(2,0,281))cycle(md::polar);
             if(hit(2,1,281))cycle(md::customIR);
             if(!standalone&&hit(2,0,325))loadIR=true;

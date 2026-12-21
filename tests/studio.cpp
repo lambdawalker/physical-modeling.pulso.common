@@ -3,6 +3,7 @@
 #include <cassert>
 #include <pm/dsp/radiation.hpp>
 #include <limits>
+#include <map>
 
 using namespace pm::dsp::studio;
 
@@ -196,8 +197,30 @@ static void checkStudioEditor(){
     p.apply(p.pair(),bank,pm::ui::RecordingPreset::room,[&](int id,float v){p.values.set(id-600,v);});
     assert(p.values.slot[0][polarB]==2&&p.values.get(echo)==80);
 }
+static void checkSharedModelPresentation(){
+    namespace md=pm::model;
+    pm::ui::StudioPanel panel{600,{14,125,600,370},false,.4f,2.f,md::bell,1800};
+    panel.options.instrumentOwned=true;
+    for(int mode=1;mode<=16;mode++){
+        panel.options.set(md::mode,float(mode));
+        for(int row=0;row<=18;row++)for(int col=0;col<=64;col++){
+            auto p=panel.modePoint(row/18.,col/64.);
+            for(double v:p)assert(std::isfinite(v));
+            double a=row/18.,b=col/64.;int k=mode-1;
+            assert(std::abs(p[0]-(b*2-1)*(.62+.38*a))<1e-12);
+            assert(std::abs(p[2]-std::cos((k%5+1)*3.14159*b)*std::cos((k/5+1)*3.14159*a))<1e-12);
+        }
+    }
+    const pm::ui::MicStrip mic{2,32,33,34,0,30,0};
+    std::map<int,float> writes;
+    panel.recordingPreset(mic,2,[&](int id,float value){writes[id]=value;});
+    assert(writes[33]==38&&writes[34]==18&&writes[panel.local(mic,polarB)]==2);
+    assert(writes[panel.local(mic,cmB)]==104&&writes[panel.local(mic,azB)]==54);
+    for(auto [id,v]:writes){(void)v;assert(id<1800);}
+    writes.clear();panel.recordingPreset(mic,-1,[&](int id,float v){writes[id]=v;});assert(writes.empty());
+}
 int main(){
-    checkRoom();checkStudioEditor();
+    checkRoom();checkStudioEditor();checkSharedModelPresentation();
     Settings f;
     f.set(feedback,1000);assert(f.get(feedback)==82);
     f.set(tone,std::numeric_limits<float>::quiet_NaN());assert(f.get(tone)==0);

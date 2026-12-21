@@ -24,7 +24,17 @@ class PulsoProcessor extends scope.WamProcessor {
             if(message.data.pulsoRequest){
                 const {id,kind,key,value,bytes}=message.data;
                 let result;
-                if(kind==='snapshot'){
+                if(kind==='presentation'){
+                    if(!this.presentation){
+                        this.presentation={};const e=this.engine;
+                        for(let i=0;i<e._pulso_count();i++){
+                            const flags=e._pulso_flags(i);
+                            // DPF kParameterIsHidden / kParameterIsOutput.
+                            this.presentation[i]={hidden:!!(flags&0x40),readOnly:!!(flags&0x10),symbol:e.UTF8ToString(e._pulso_symbol(i))};
+                        }
+                    }
+                    result=this.presentation;
+                }else if(kind==='snapshot'){
                     const ptr=this.engine._pulso_snapshot()/4;
                     result=this.engine.HEAPF32.slice(ptr,ptr+this.engine._pulso_count());
                 }else if(kind==='state'){

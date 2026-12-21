@@ -255,6 +255,8 @@ jobs:
           cd "dist/web/$PRODUCT"
           zip -qr "../../$PRODUCT-$(cat ../../../VERSION)-Web-WAM.zip" .
       - name: Test browser audio, instances and state
+        env:
+          SCREENSHOT_DIR: ${{ runner.temp }}/browser-previews
         run: |
           npm install --no-save --prefix "$RUNNER_TEMP/web-test" playwright@1.51.1
           "$RUNNER_TEMP/web-test/node_modules/.bin/playwright" install --with-deps chromium
@@ -266,6 +268,13 @@ jobs:
           if [ -f web/test-layout.cjs ]; then
             NODE_PATH="$RUNNER_TEMP/web-test/node_modules" node web/test-layout.cjs "dist/web/$PRODUCT"
           fi
+      - name: Save browser previews
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ inputs.slug }}-browser-previews
+          path: ${{ runner.temp }}/browser-previews/
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ${{ inputs.slug }}-web
