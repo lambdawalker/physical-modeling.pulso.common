@@ -96,3 +96,60 @@ Version 2 stores both the legacy bank and canonical bank, preserving data needed
 ## Checks
 
 `make test` includes descriptor/native interaction tests, signed/time-aware graph tests, standalone migration and malformed-file tests, and contact force/passivity tests across 8–192 kHz. Product CI should additionally run its actual Wasm schema and audition tests against this shared bridge.
+
+
+## Physical surface maps
+
+`pm::execution::Surface` describes physical presentation separately from the
+recipe's ellipse/rectangle scatter field. Optional `Book.surface(part, face)`
+returns the current instrument geometry. Existing Books retain their disk or
+rectangle fallback. Fields in aggregate order:
+
+- `shape`: `SurfaceShape::rectangle`, `disk`, `annulus`, `trapezoid`, or `superellipse`.
+- `topWidth`, `bottomWidth`: relative widths in the enclosing square.
+- `innerRadius`, `angleOffset` (radians), `angleDirection`, `radialDirection`:
+  annular chart geometry. X travels around the ring; Y travels from inner to
+  outer radius, reversed when `radialDirection` is negative.
+- `rows`: `{y,width}` samples in consecutive ascending or descending Y order.
+  Trapezoid width interpolates each actual mesh segment. Use these for bell
+  folds and rolled lips instead of approximating all faces with one trapezoid.
+- `exponent`: superellipse exponent. Exponent 2 is a symmetric disk; wood
+  surfaces can supply the exponent of their actual mesh.
+
+`pm::ui::SurfaceMap` and `web/surface-map.js` implement matching forward,
+inverse, containment, and outline operations on normalized coordinates with Y
+up. The membrane disk preserves bipolar MIDI center 64. A symmetric 63.5
+center uses superellipse exponent 2. Physical-view toggling changes no recipe
+values or host parameters. All pointer writes pass through the inverse map.
+
+The HTML execution editor uses the same `mountSurfacePad` as main audition
+maps: left scatter/variation/physical controls, right S1/S2 surface buttons,
+physical outline, X/Y readouts, and a variation popup. Surface labels remain
+available in button titles and accessible names. `web/ui/surface-map.hpp`
+provides `pm::ui::browser::surface(descriptor)`, replacing `Module.pulsoSurface`
+with a fresh serializable object. Main adapters can attach copies to
+`layout.aim.surfaces` with their existing action IDs and labels. Execution
+surface IDs stay recipe field values.
+
+Native `pm::ui::SurfacePad` owns view/drag state only. Set `box`, then supply
+`State{geometry,face,count,x,y,vx,vy,rotation,rectangle}` to `paint`, `down`,
+`move`, and `scroll`. `up` releases drag. Face is a zero-based surface index;
+X/Y use 0–127, variation uses percent. Callbacks receive
+`(Event,value,other)`, where Event is Position, Face, Variation, Rotation,
+Shape, or Audition. Products translate these local events into their draft or
+local audition state; the widget has no host parameter IDs.
+
+A valid execution-scene click places and auditions the isolated draft. Drag
+updates position without firing additional strikes. Depth-occluded hardware
+and other instruments are not playable hits. Append `Schema.sceneAudition=true`
+for products with a scene but no spatial profile fields: they receive audition
+without position edits or surface-map controls. Camera gestures remain product
+owned. Shared portable canvases invoke optional
+`Workshop.projectExecution(canvas,pose,threeD,paint)` during HTML scene-only capture
+with `paint=false`, rebuilding the picking guide without painting into a
+framebuffer. The native drawing path may use `paint=true`.
+
+Polar raster overlays use premultiplied packed RGB: `blendPattern` combines a
+48/255 coverage triangle without making overlapping translucent triangles
+opaque. Cairo consumes the raster directly; RGB/antialiasing backends call
+`compositeRGB(source,destination)` before discarding alpha or averaging samples.

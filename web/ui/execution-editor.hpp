@@ -2,6 +2,7 @@
 #pragma once
 #include <emscripten.h>
 #include "pm/ui/execution_actions.hpp"
+#include "surface-map.hpp"
 
 namespace pm::ui::browser {
 // Publish after browserAction and from browserLayout. Attach this object as
@@ -10,6 +11,7 @@ template<class Editor,class Book>void execution(Editor& editor,Book book){
     if(!editor.open()){EM_ASM({Module.pulsoExecution=null;});return;}
     editor.ensure(book);auto& d=editor.draft;auto schema=book.schema(d.part);
     EM_ASM({Module.pulsoExecution=({version:1,note:$0,part:$1,profile:$2,layout:$3,mode:$4,copy:!!$5,copyLayout:!!$6,silent:!!$7,scene:!!$8,name:UTF8ToString($9),layoutName:UTF8ToString($10),error:UTF8ToString($11),description:UTF8ToString($12),action:$13,values:[],specs:[],groups:[],layouts:[],profiles:[],parts:[],affected:[]});},d.note,d.part,d.profile,d.layout,d.mode,d.copy,d.copyLayout,d.silent,editor.sceneEdit,d.name.c_str(),d.layoutName.c_str(),d.error.c_str(),schema.description,schema.action);
+    EM_ASM({Module.pulsoExecution.sceneAudition=!!$0;},schema.sceneAudition);
     for(int group=0;group<schema.groupCount;group++)EM_ASM({Module.pulsoExecution.groups.push(UTF8ToString($0));},schema.groups[group]);
     for(int f=0;f<schema.count;f++){
         const auto& s=schema.fields[f];
@@ -25,6 +27,15 @@ template<class Editor,class Book>void execution(Editor& editor,Book book){
     if(schema.hasPosition()){
         auto p=editor.point(book);
         EM_ASM({Module.pulsoExecution.position=({x:$0,y:$1,xVariation:$2,yVariation:$3,rotation:$4,shape:$5,face:$6,disk:!!$7,normalized:[$8,$9,$10,$11,$12,$13]});},pos.x,pos.y,pos.xVariation,pos.yVariation,pos.rotation,pos.shape,pos.face,p.disk(book.type(d.part)),p[play::X],p[play::Y],p[play::SpreadX],p[play::SpreadY],p[play::Rotation],p[play::Shape]);
+        EM_ASM({Object.assign(Module.pulsoExecution.position,{surfaceId:$0,surfaces:[]});},p[play::Face]);
+        int count=schema.valid(pos.face)?schema.fields[pos.face].choiceCount:0;
+        for(int n=0;n<std::max(1,count);n++){
+            int face=count?int(schema.fields[pos.face].lo+n*std::max(1.,schema.fields[pos.face].step)):p[play::Face];
+            const char* label=count?schema.fields[pos.face].choices[n]:"Surface";
+            auto surface=editor.surface(book,face);
+            pm::ui::browser::surface(surface);
+            EM_ASM({Module.pulsoExecution.position.surfaces.push(Object.assign({id:$0,name:UTF8ToString($1)},Module.pulsoSurface));},face,label);
+        }
     }else EM_ASM({Module.pulsoExecution.position=null;});
     EM_ASM({Module.pulsoExecution.previews=[];});
     for(auto preview:editor.previews(book)){

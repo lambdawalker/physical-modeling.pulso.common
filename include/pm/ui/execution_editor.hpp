@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 #include "key_editor.hpp"
+#include "surface_pad.hpp"
 #include "../play/execution_model.hpp"
 #include <string>
 #include <vector>
@@ -11,7 +12,8 @@ namespace pm::ui {
 template<class Book,class Draft>
 struct ExecutionEditor:KeyEditor {
     mutable Draft draft;
-    bool sceneEdit=false,audition=false;
+    SurfacePad pad;
+    bool sceneEdit=false,audition=false,physicalShape=true;
     int page=0,fieldPage=0,editName=0,affectedPage=-1,previewIndex=0;
     double dragValue=0,startX=0,startY=0;
     int dragY=0,dragX=0;
@@ -20,7 +22,7 @@ struct ExecutionEditor:KeyEditor {
     static constexpr Rect saveBox{930,716,145,32},cancelBox{770,716,145,32};
     void ensure(Book b)const{if(open()&&draft.note!=note)draft.load(b,note,preferred);}
     void choose(int n,int selected){KeyEditor::choose(n,selected);draft.note=-1;page=fieldPage=0;sceneEdit=false;affectedPage=-1;editName=0;audition=false;}
-    void cancel(){note=draft.note=-1;sceneEdit=false;drag=-1;audition=false;guide.clear();}
+    void cancel(){pad.up();pad.settings=false;note=draft.note=-1;sceneEdit=false;drag=-1;audition=false;guide.clear();}
     play::Route selection(Book b)const{ensure(b);return {draft.part,draft.profile};}
     auto schema(Book b)const{return b.schema(draft.part);}
     int profiles(Book b)const{if constexpr(requires{b.profileCount(draft.part);})return b.profileCount(draft.part);else return b.profileCount();}
@@ -30,7 +32,7 @@ struct ExecutionEditor:KeyEditor {
     }
     std::vector<int> fields(Book b)const {
         auto s=schema(b);std::vector<int> out;
-        for(int f=0;f<s.count;f++)if(s.fields[f].group==page&&!s.child(f)&&f!=s.action)out.push_back(f);
+        for(int f=0;f<s.count;f++)if(s.fields[f].group==page&&!s.child(f)&&f!=s.action&&f!=s.position.face)out.push_back(f);
         return out;
     }
     static Rect cell(int row){return {385+(row%3)*230,235+(row/3)*108,215,101};}
@@ -46,9 +48,24 @@ struct ExecutionEditor:KeyEditor {
         p.v[play::Rotation]=int(value(pos.rotation));p.v[play::Shape]=int(value(pos.shape));p.v[play::Face]=int(value(pos.face));
         return p;
     }
+    execution::Surface surface(Book b,int face)const {
+        if constexpr(requires{b.surface(draft.part,face);})return b.surface(draft.part,face);
+        else {auto p=point(b);p.v[play::Face]=face;return {p.disk(b.type(draft.part))?execution::SurfaceShape::disk:execution::SurfaceShape::rectangle};}
+    }
+    SurfaceMap surfaceMap(Book b)const{return {surface(b,point(b)[play::Face]),physicalShape};}
+    void placeMap(Book b,int x,int y){auto s=schema(b);auto p=s.position;auto xy=surfaceMap(b).inverse(double(x-map.x-4)/(map.w-8),1.-double(y-map.y-4)/(map.h-8));place(b,s.fields[p.x].lo+xy.x*(s.fields[p.x].hi-s.fields[p.x].lo),s.fields[p.y].lo+xy.y*(s.fields[p.y].hi-s.fields[p.y].lo));}
+    SurfacePad::State padState(Book b)const{auto q=point(b);auto s=schema(b);auto f=s.position.face;int count=s.valid(f)?s.fields[f].choiceCount:1;return {surface(b,q[play::Face]),q[play::Face],std::max(1,count),double(q[play::X]),double(q[play::Y]),q[play::SpreadX]/1.27,q[play::SpreadY]/1.27,double(q[play::Rotation]),bool(q[play::Shape])};}
+    void padEdit(Book b,SurfacePad::Event event,double value,double other){auto s=schema(b);auto p=s.position;auto edit=[&](int f,double v){if(s.valid(f)&&draft.recipe.enabled(f))draft.edit(f,s.fields[f].clean(v));};switch(event){
+        case SurfacePad::Position:if(s.hasPosition())place(b,s.fields[p.x].lo+value/127*(s.fields[p.x].hi-s.fields[p.x].lo),s.fields[p.y].lo+other/127*(s.fields[p.y].hi-s.fields[p.y].lo));break;
+        case SurfacePad::Face:if(s.valid(p.face))edit(p.face,s.fields[p.face].lo+value*std::max(1.,s.fields[p.face].step));break;
+        case SurfacePad::Variation:edit(p.xVariation,value);edit(p.yVariation,other);break;
+        case SurfacePad::Rotation:edit(p.rotation,value);break;
+        case SurfacePad::Shape:edit(p.shape,value);break;
+        case SurfacePad::Audition:audition=true;break;
+    }}
     void placeSurface(Book b,ExecutionSurface::Point hit){auto s=schema(b);auto p=s.position;if(!s.hasPosition()||hit.face<0||!draft.recipe.enabled(p.x)||!draft.recipe.enabled(p.y))return;if(s.valid(p.face)){if(!draft.recipe.enabled(p.face)&&draft.recipe[p.face]!=hit.face)return;if(draft.recipe.enabled(p.face))draft.edit(p.face,hit.face);}auto& x=s.fields[p.x];auto& y=s.fields[p.y];place(b,x.lo+hit.x*(x.hi-x.lo)/127.,y.lo+hit.y*(y.hi-y.lo)/127.);}
     void place(Book b,double x,double y){auto s=schema(b);auto p=s.position;if(!s.hasPosition()||!draft.recipe.enabled(p.x)||!draft.recipe.enabled(p.y))return;draft.edit(p.x,x);draft.edit(p.y,y);draft.recipe.project();draft.dirty=true;}
-    template<class Build>void project(theme::Brush& g,Rect view,Book b,Build build){ensure(b);if(!sceneEdit||!schema(b).hasPosition()){guide.clear();return;}guide.begin(view,draft.part);build(guide,b.type(draft.part));guide.paint(g,point(b));}
+    template<class Build>void project(theme::Brush& g,Rect view,Book b,Build build){ensure(b);if(!sceneEdit||(!schema(b).hasPosition()&&!schema(b).sceneAudition)){guide.clear();return;}guide.begin(view,draft.part);build(guide,b.type(draft.part));if(schema(b).hasPosition())guide.paint(g,point(b));}
     void legend(theme::Brush&,Book,int)const{}
     std::vector<std::string> affectedKeys(Book b)const {
         std::vector<std::string> lines;draft.affected(b,[&](int layout,int n,int part){char name[128],line[256];b.layoutName(layout,name);std::snprintf(line,sizeof line,"%s / MIDI %d / %s",name,n,partName(b,part).c_str());lines.emplace_back(line);});return lines;
@@ -67,7 +84,7 @@ struct ExecutionEditor:KeyEditor {
     }
     void paint(theme::Brush& g,const Entry& input,Book b){
         using namespace theme;ensure(b);auto s=schema(b);char text[256],name[128];
-        if(sceneEdit){g.frame({660,74,444,498},backgroundColor,10);g.text(680,110,"Position on the instrument",teal,title);g.text(680,154,"Drag on the assigned instrument to edit this draft.",paper);g.text(680,184,"Right-click to audition. Middle-drag to orbit.",paper);g.button({680,270,400,40},"Return to profile editor");return;}
+        if(sceneEdit){g.frame({660,74,444,498},backgroundColor,10);g.text(680,110,"Play the draft on the instrument",teal,title);g.text(680,154,s.hasPosition()?"Click to place and audition. Drag to edit position.":"Click the selected instrument to audition.",paper);g.text(680,184,"Middle-drag to orbit. Scroll to zoom.",paper);g.button({680,270,400,40},"Return to profile editor");return;}
         g.frame(box,backgroundColor,10);g.text(40,104,"Execution profile",paper,title);
         std::snprintf(text,sizeof text,"MIDI %d / %s",note,partName(b,draft.part).c_str());g.text(360,104,text,teal);g.button({720,84,355,27},draft.silent?"Key disabled":"Key enabled",!draft.silent);
         b.layoutName(draft.layout,name);g.button({40,124,210,32},draft.copyLayout?draft.layoutName.c_str():name);g.button({255,124,90,32},draft.copyLayout?"New":"Edit",draft.copyLayout);
@@ -79,26 +96,9 @@ struct ExecutionEditor:KeyEditor {
         int groupWidth=1035/std::max(1,s.groupCount);for(int i=0;i<s.groupCount;i++)g.button({40+i*groupWidth,194,groupWidth-8,28},s.groups[i],page==i);
         auto curves=previews(b);previewIndex=std::clamp(previewIndex,0,std::max(0,int(curves.size())-1));auto preview=curves.empty()?execution::Preview{}:curves[previewIndex];
         if(s.hasPosition()){
-            // Reuse the exact clipped chart used by the scene overlay.
-            g.frame(map,well,8);auto q=point(b);auto kind=b.type(draft.part);
-            int dimension=map.w-8;Rect plot{map.x+4,map.y+4,dimension,dimension};
-            double angle=q[play::Rotation]*.017453292519943295,c=std::cos(angle),sn=std::sin(angle);
-            double rx=q[play::SpreadX],ry=q[play::SpreadY];
-            for(int py=0;py<dimension;py++){
-                double y=127.*(dimension-1-py)/(dimension-1);int first=-1,last=-1;
-                for(int px=0;px<dimension;px++){
-                    double x=127.*px/(dimension-1);if(q.disk(kind)&&play::Profile::radius(int(x),int(y))>1)continue;
-                    double dx=x-q[play::X],dy=y-q[play::Y],u=dx*c+dy*sn,v=dy*c-dx*sn;
-                    bool inside=rx&&ry&&(q[play::Shape]?std::max(std::abs(u)/rx,std::abs(v)/ry)<=1:u*u/(rx*rx)+v*v/(ry*ry)<=1);
-                    if(inside){if(first<0)first=px;last=px;}
-                }
-                if(first>=0)g.fill({plot.x+first,plot.y+py,last-first+1,1},0x20695e);
-            }
-            g.line(plot.cx(),plot.y,plot.cx(),plot.y+dimension,edge);g.line(plot.x,plot.cy(),plot.x+dimension,plot.cy(),edge);
-            if(q.disk(kind))g.arc(plot.cx(),plot.cy(),dimension/2,0,6.28318530718,edge,2);
-            g.arc(plot.x+int(q[play::X]*dimension/127.),plot.y+dimension-int(q[play::Y]*dimension/127.),5,0,6.28318530718,amber,3);
+            pad.box=map;pad.physical=physicalShape;pad.paint(g,padState(b));
             g.button({40,550,310,30},"Edit on 3D instrument");graph(g,{40,589,310,110},preview);
-        }else graph(g,{40,235,310,340},preview);
+        }else {graph(g,{40,235,310,300},preview);if(s.sceneAudition)g.button({40,550,310,30},"Play on 3D instrument");}
         if(curves.size()>1)g.text(45,s.hasPosition()?704:592,"Click graph for next physical curve",muted,tiny);
         auto fs=fields(b);int pages=std::max(1,(int(fs.size())+11)/12);fieldPage=std::clamp(fieldPage,0,pages-1);
         for(int row=0;row<12&&fieldPage*12+row<int(fs.size());row++){
@@ -119,6 +119,7 @@ struct ExecutionEditor:KeyEditor {
     }
     bool scroll(int x,int y,double step,bool ctrl,bool shift,Book b){
         if(!open()||sceneEdit){return false;}if(affectedPage>=0){affectedPage=std::max(0,affectedPage+(step>0?-1:1));return true;}
+        if(pad.scroll(x,y,step,padState(b),[&](auto event,double v,double o){padEdit(b,event,v,o);}))return true;
         auto s=schema(b);auto fs=fields(b);if(ctrl)for(int row=0;row<12&&fieldPage*12+row<int(fs.size());row++)if(cell(row).contains(x,y)){int f=fs[fieldPage*12+row];if(shift&&s.valid(s.fields[f].variation))f=s.fields[f].variation;if(draft.recipe.enabled(f))draft.edit(f,s.fields[f].clean(draft.recipe[f]+(step>0?1:-1)*(s.fields[f].step>0?s.fields[f].step:1)));break;}return true;
     }
     template<class Write>bool type(unsigned key,Entry& input,Book b,Write){
@@ -129,15 +130,17 @@ struct ExecutionEditor:KeyEditor {
     }
     template<class Write>bool move(int x,int y,Book b,Write){
         if(!open()||(sceneEdit&&drag<0)){return false;}ensure(b);auto s=schema(b);auto p=s.position;
+        if(drag==1000)return pad.move(x,y,padState(b),[&](auto event,double v,double o){padEdit(b,event,v,o);});
+        if(drag<0)pad.up();
         if(drag==surfaceDrag&&guide.part==draft.part){auto hit=guide.at(x,y);if(hit.face==dragFace)placeSurface(b,hit);}
         if(drag>=200&&s.valid(drag-200)){int f=drag-200;if(draft.recipe.enabled(f))draft.edit(f,s.fields[f].clean(dragValue+(dragY-y)*(s.fields[f].hi-s.fields[f].lo)/160.));}
-        if(drag==100&&s.hasPosition()){auto& a=s.fields[p.x];auto& z=s.fields[p.y];place(b,a.lo+(a.hi-a.lo)*(x-map.x)/map.w,z.lo+(z.hi-z.lo)*(map.y+map.h-y)/map.h);}
+        if(drag==100&&s.hasPosition())placeMap(b,x,y);
         if(drag==101){if(s.valid(p.xVariation)&&draft.recipe.enabled(p.xVariation))draft.edit(p.xVariation,startX+100.*(x-dragX)/map.w);if(s.valid(p.yVariation)&&draft.recipe.enabled(p.yVariation))draft.edit(p.yVariation,startY-100.*(y-dragY)/map.h);}
         return true;
     }
     template<class Write>bool down(int x,int y,bool right,Entry& input,Book b,Write write,bool viewControl=false){
         if(!open()){return false;}ensure(b);auto s=schema(b);
-        if(sceneEdit){if(viewControl)return false;if(Rect{680,270,400,40}.contains(x,y))sceneEdit=false;else if(guide.part==draft.part&&guide.view.contains(x,y)){auto hit=guide.at(x,y);if(hit.face>=0){if(right)audition=true;else{placeSurface(b,hit);drag=surfaceDrag;dragFace=hit.face;}}}return true;}
+        if(sceneEdit){if(viewControl)return false;if(Rect{680,270,400,40}.contains(x,y))sceneEdit=false;else if(guide.part==draft.part&&guide.view.contains(x,y)){auto hit=guide.at(x,y);if(hit.face>=0){placeSurface(b,hit);audition=true;if(!right&&s.hasPosition()){drag=surfaceDrag;dragFace=hit.face;}}}return true;}
         if(affectedPage>=0){if(Rect{385,655,160,30}.contains(x,y))affectedPage=std::max(0,affectedPage-1);else if(Rect{555,655,160,30}.contains(x,y))affectedPage++;else if(Rect{890,655,160,30}.contains(x,y))affectedPage=-1;return true;}
         if(cancelBox.contains(x,y)||!box.contains(x,y)){input.cancel();cancel();return true;}
         if(saveBox.contains(x,y)){input.cancel();if(draft.save(b,write))cancel();return true;}
@@ -152,8 +155,8 @@ struct ExecutionEditor:KeyEditor {
         if(Rect{605,124,90,32}.contains(x,y)){draft.copy=!draft.copy;if(draft.copy){draft.name="";editName=1;}return true;}
         if(Rect{720,124,160,32}.contains(x,y)){draft.assign(b,(draft.part+1)%std::max(1,b.slots),draft.profile);drag=-1;page=fieldPage=0;input.cancel();return true;}
         int groupWidth=1035/std::max(1,s.groupCount);for(int i=0;i<s.groupCount;i++)if(Rect{40+i*groupWidth,194,groupWidth-8,28}.contains(x,y)){page=i;fieldPage=0;input.cancel();return true;}
-        if(s.hasPosition()&&Rect{40,550,310,30}.contains(x,y)){sceneEdit=true;return true;}
-        if(s.hasPosition()&&map.contains(x,y)){if(right)audition=true;else{auto p=s.position;drag=shiftDialDrag?101:100;dragX=x;dragY=y;startX=s.valid(p.xVariation)?draft.recipe[p.xVariation]:0;startY=s.valid(p.yVariation)?draft.recipe[p.yVariation]:0;move(x,y,b,write);}return true;}
+        if((s.hasPosition()||s.sceneAudition)&&Rect{40,550,310,30}.contains(x,y)){sceneEdit=true;return true;}
+        if(s.hasPosition()&&map.contains(x,y)){pad.box=map;pad.physical=physicalShape;pad.down(x,y,right,padState(b),[&](auto event,double v,double o){padEdit(b,event,v,o);},shiftDialDrag);physicalShape=pad.physical;drag=pad.drag>=0?1000:-1;return true;}
         if((s.hasPosition()?Rect{40,589,310,110}:Rect{40,235,310,340}).contains(x,y)){auto curves=previews(b);if(!curves.empty())previewIndex=(previewIndex+1)%int(curves.size());return true;}
         auto fs=fields(b);if(Rect{385,676,100,25}.contains(x,y)){fieldPage=std::max(0,fieldPage-1);return true;}if(Rect{490,676,100,25}.contains(x,y)){fieldPage=std::min((int(fs.size())-1)/12,fieldPage+1);return true;}
         for(int row=0;row<12&&fieldPage*12+row<int(fs.size());row++)if(cell(row).contains(x,y)){

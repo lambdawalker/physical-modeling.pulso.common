@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 #include "web_scene.hpp"
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -14,11 +15,20 @@ struct Vertex {
     std::uint32_t color;
 };
 
+// Source-over for a polar-pattern triangle with fixed coverage 48/255.
+// bg and the return value are premultiplied packed RGB (ARGB or ABGR according
+// to the caller); fg supplies straight RGB. Composite over the destination
+// before discarding alpha in a portable RGB framebuffer.
 inline std::uint32_t blendPattern(std::uint32_t bg,std::uint32_t fg){
-    if(!(bg>>24))return (fg&0xffffffu)|(48u<<24);
-    unsigned out=0xff000000;
+    unsigned out=(48+((bg>>24)*207+127)/255)<<24;
     for(unsigned k=0;k<24;k+=8)
-        out|=((((bg>>k)&255)*207+((fg>>k)&255)*48)/255)<<k;
+        out|=((((bg>>k)&255)*207+((fg>>k)&255)*48+127)/255)<<k;
+    return out;
+}
+inline std::uint32_t compositeRGB(std::uint32_t source,std::uint32_t destination){
+    unsigned inverse=255-(source>>24),out=0;
+    for(unsigned k=0;k<24;k+=8)
+        out|=std::min(255u,((source>>k)&255)+(((destination>>k)&255)*inverse+127)/255)<<k;
     return out;
 }
 

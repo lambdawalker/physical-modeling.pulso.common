@@ -6,6 +6,17 @@
 #include <vector>
 
 namespace pm::execution {
+enum class SurfaceShape {rectangle,disk,annulus,trapezoid,superellipse};
+// Physical display geometry, independent of the recipe's scatter Shape.
+// Coordinates remain the product's normalized chart. Annulus x is angle and
+// y is radial travel; trapezoid widths are relative to the enclosing square.
+struct SurfaceRow {double y=0,width=1;};
+struct Surface {
+    SurfaceShape shape=SurfaceShape::rectangle;
+    double topWidth=1,bottomWidth=1,innerRadius=.8,angleOffset=0,angleDirection=1,radialDirection=1;
+    std::vector<SurfaceRow> rows{};
+    double exponent=2;
+};
 // Describes recipe fields, not host parameter IDs. Product Books own storage,
 // migration, physical recipes and all draft commit decisions.
 struct Spec {
@@ -43,6 +54,7 @@ struct Schema {
     Position position{};
     int action=-1;
     const char* description="Edit the physical execution assigned to this key.";
+    bool sceneAudition=false;
     bool valid(int field)const{return field>=0&&field<count;}
     bool hasPosition()const{return valid(position.x)&&valid(position.y);}
     bool child(int field)const {
