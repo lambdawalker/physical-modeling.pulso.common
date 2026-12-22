@@ -49,16 +49,17 @@ struct InstrumentLayout {
         constexpr int gutter=10;
         toolbarHeight=std::clamp(toolbarHeight,1,std::max(1,height/5));
         const int panelTop=header+toolbarHeight;
-        const int minPaneHeight=std::max(1,std::min(120,(height-panelTop-toolbarHeight-gutter-90)/2));
-        const int minBottom=panelTop+(portrait?2*minPaneHeight+gutter+toolbarHeight:minPaneHeight);
+        const int searchHeight=std::min(toolbarHeight,42);
+        const int minPaneHeight=std::max(1,std::min(120,(height-panelTop-searchHeight-gutter-90)/2));
+        const int minBottom=panelTop+(portrait?2*minPaneHeight+gutter+searchHeight:minPaneHeight);
         const int bottom=std::clamp(int(height*workspace),minBottom,std::max(minBottom,height-80));
         bottomDivider={0,bottom,width,gutter};
         if(portrait){
-            panelSplitSpan=bottom-panelTop-gutter-toolbarHeight;
+            panelSplitSpan=bottom-panelTop-gutter-searchHeight;
             const int stageHeight=std::clamp(int(panelSplitSpan*split),minPaneHeight,panelSplitSpan-minPaneHeight);
             viewer={16,panelTop,std::max(1,width-24),stageHeight};
             divider={viewer.x,viewer.y+viewer.h,viewer.w,gutter};
-            controlsToolbar={viewer.x,divider.y+divider.h,viewer.w,toolbarHeight};
+            controlsToolbar={viewer.x,divider.y+divider.h,viewer.w,searchHeight};
             const int controlsY=controlsToolbar.y+controlsToolbar.h;
             controls={viewer.x,controlsY,viewer.w,bottom-controlsY};
         }else{

@@ -116,6 +116,7 @@ int main(){
         native.setView({size.first,size.second},true);
         auto l=native.layout();
         assert(l.regions[InstrumentLayout::Footer].source.y==638);
+        if(l.portrait)assert(l.controlsToolbar.h==42);
         assert(l.regions[InstrumentLayout::Viewer].source.h==346);
         auto g=native.grid(l);
         assert(g.cell(g.columns()*g.rows()-1).y+104<=l.controls.y+l.controls.h);
@@ -160,4 +161,11 @@ int main(){
     assert(!native.routeKey('q',false,false,false,entry));
     native.setView({1120,800},false);
     assert((native.point(457,322)==std::pair{457,322}));
+
+    NativeWorkspace pair({650,66,470,444},{16,84,628,80},{16,164,628,346},638,80);
+    pair.setView({560,650},true);
+    auto pairLayout=pair.layout();
+    auto panels=pair.panelsButton(pairLayout),all=pair.allButton(pairLayout);
+    assert(pair.press(panels.cx(),panels.cy(),false,entry,write,randomize)&&!pair.browsing());
+    assert(pair.press(all.cx(),all.cy(),false,entry,write,randomize)&&pair.browsing());
 }
