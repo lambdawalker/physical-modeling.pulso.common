@@ -34,14 +34,14 @@ struct InstrumentRegion {
 };
 
 struct InstrumentLayout {
-    enum Region { Header, ViewerTools, Viewer, ViewerStatus, Controls, Footer };
+    enum Region { Header, ViewerTools, Viewer, Controls, Footer };
     int width, height;
     bool portrait;
     int panelSplitSpan;
     Rect divider, bottomDivider, viewer, controlsToolbar, controls;
-    std::array<InstrumentRegion,6> regions;
+    std::array<InstrumentRegion,5> regions;
 
-    InstrumentLayout(int w,int h,Rect reference,int referenceHeight,Rect viewerTools,Rect viewerContent,Rect viewerStatus,
+    InstrumentLayout(int w,int h,Rect reference,int referenceHeight,Rect viewerTools,Rect viewerContent,
                      double split,double workspace,bool coverScene=true)
         :width(std::max(w,1)),height(std::max(h,1)),portrait(h>w) {
         const int referenceWidth=reference.x+reference.w;
@@ -82,15 +82,11 @@ struct InstrumentLayout {
             fitted.y=footerBounds.y;
             footerBounds=fitted;
         }
-        auto sceneBounds=viewer.inset(1);
-        const int statusHeight=std::clamp(sceneBounds.w*viewerStatus.h/viewerStatus.w,26,48);
-        sceneBounds.h-=statusHeight;
-        const Rect statusBounds{sceneBounds.x,sceneBounds.y+sceneBounds.h,sceneBounds.w,statusHeight};
+        const auto sceneBounds=viewer.inset(1);
         regions={InstrumentRegion{head,headBounds},
                  InstrumentRegion{viewerTools,tools},
                  coverScene?InstrumentRegion::cover(viewerContent,sceneBounds):
                      InstrumentRegion{viewerContent,InstrumentRegion::fit(viewerContent,sceneBounds)},
-                 InstrumentRegion{viewerStatus,InstrumentRegion::fit(viewerStatus,statusBounds)},
                  InstrumentRegion{reference,controls.inset(1)},
                  InstrumentRegion{footer,footerBounds}};
     }

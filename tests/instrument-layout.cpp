@@ -5,9 +5,9 @@
 int main(){
     using namespace pm::ui;
     const Rect reference{650,66,470,520};
-    constexpr Rect tools{16,84,628,42}, viewer{28,135,604,376}, status{16,511,628,61};
+    constexpr Rect tools{16,84,628,42}, viewer{28,135,604,376};
     WorkspaceInteraction state;
-    auto layout=[&](int w,int h){return InstrumentLayout(w,h,reference,800,tools,viewer,status,state.splitFor(h>w),state.heightFor(h>w));};
+    auto layout=[&](int w,int h){return InstrumentLayout(w,h,reference,800,tools,viewer,state.splitFor(h>w),state.heightFor(h>w));};
     auto initial=layout(1120,800);
     ControlGrid original{initial.controls,initial.controlsToolbar,90};
     assert(original.columns()==3&&original.rows()==4);
@@ -31,6 +31,8 @@ int main(){
         const auto stage=next.regions[InstrumentLayout::Viewer];
         assert(stage.destination.w>0&&stage.destination.h>0);
         assert(stage.destination.w==next.viewer.w-2);
+        assert(stage.destination.h==next.viewer.h-2);
+        assert(stage.destination.y+stage.destination.h==next.viewer.y+next.viewer.h-1);
         assert(std::abs(stage.destination.w/double(stage.destination.h)-stage.source.w/double(stage.source.h))<.02);
         assert(std::abs(stage.localX(stage.destination.cx())-viewer.cx())<=2);
         assert(std::abs(stage.localY(stage.destination.cy())-viewer.cy())<=2);
@@ -48,6 +50,8 @@ int main(){
     for(auto size:{std::pair{560,650},std::pair{740,900},std::pair{900,1250}}){
         auto vertical=layout(size.first,size.second);
         assert(vertical.portrait);
+        const auto scene=vertical.regions[InstrumentLayout::Viewer].destination;
+        assert(scene.h==vertical.viewer.h-2&&scene.y==vertical.viewer.y+1);
         assert(vertical.viewer.x==vertical.controls.x&&vertical.viewer.w==vertical.controls.w);
         assert(vertical.viewer.y+vertical.viewer.h==vertical.divider.y);
         assert(vertical.divider.y+vertical.divider.h==vertical.controlsToolbar.y);
