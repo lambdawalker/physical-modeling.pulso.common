@@ -10,7 +10,7 @@ namespace pm::ui {
 // search, grid layout, hit testing, pointer capture and drag lifecycle.
 struct NativeControl {
     int id=-1, variation=-1, cc=-1, variationCC=-1;
-    std::string label, terms, choice;
+    std::string label, terms, choice; // Optional named value (e.g. Auto).
     float value=0, low=0, high=1, initial=0, amount=0;
     Scale scale{};
     bool assignable=true, discrete=false;
@@ -97,8 +97,9 @@ struct NativeWorkspace {
         else {c.terms=c.label+' '+c.terms;catalog.push_back(std::move(c));}
     }
     void filter(){filtered.clear();for(size_t i=0;i<catalog.size();++i)if(state.search.matches(catalog[i].terms))filtered.push_back(i);}
-    ControlGrid grid(const InstrumentLayout& l)const{return {l.controls,l.controlsToolbar,int(filtered.size()),randomize?144:54};}
+    ControlGrid grid(const InstrumentLayout& l)const{return {l.controls,l.controlsToolbar,int(filtered.size()),randomize?144:footerStart>=638?116:54};}
     Rect allButton(const InstrumentLayout& l)const{return {l.controlsToolbar.x+5,l.controlsToolbar.y+5,48,30};}
+    Rect panelsButton(const InstrumentLayout& l)const{return {l.controlsToolbar.x+57,l.controlsToolbar.y+5,60,30};}
     Rect diceButton(const InstrumentLayout& l,bool all)const{return {l.controlsToolbar.x+(all?95:59),l.controlsToolbar.y+5,all?44:32,30};}
     static Dial dial(const ControlGrid& g,int slot,const NativeControl& c,bool variation=false){
         auto d=g.dial(slot,variation);
@@ -111,7 +112,8 @@ struct NativeWorkspace {
         const auto l=layout();filter();const auto cells=grid(l);
         state.firstRow=std::clamp(state.firstRow,0,cells.lastRow());
         l.drawDividers(g);cells.draw(g,state.search,browsing(),state.firstRow);
-        g.button(allButton(l),state.all?"All":"Panels",state.all);
+        g.button(allButton(l),"All",state.all);
+        if(!randomize&&footerStart>=638)g.button(panelsButton(l),"Panels",!state.all);
         if(randomize){drawDiceButton(g,diceButton(l,false),false);drawDiceButton(g,diceButton(l,true),true);}
         if(!browsing())return;
         if(filtered.empty()){g.center({cells.panel.x,cells.panel.y+8,cells.panel.w,32},"No matching controls",sand);return;}
@@ -128,6 +130,11 @@ struct NativeWorkspace {
                 if(c.assignable){auto cc=d.cc;cc.y+=49;entry.badge(g,cc,c.id,c.cc);}
             }else{
                 d.paint(g,entry,c.id,c.value,c.low,c.high,c.scale,c.cc);
+                if(!c.choice.empty()){
+                    g.fill(d.value,surface);
+                    if(entry.editing(c.id,Entry::Value))entry.field(g,d.value,c.choice.c_str(),amber);
+                    else g.center(d.value,c.choice.c_str(),amber,mono);
+                }
                 if(c.variation>=0)dial(cells,i,c,true).paint(g,entry,c.variation,c.amount,0,100,{"%"},c.variationCC,teal);
             }
         }
@@ -138,7 +145,11 @@ struct NativeWorkspace {
         filter();const auto cells=grid(l);
         if(cells.search().contains(x,y)){entry.cancel();state.search.focus();return true;}
         state.search.blur();
-        if(allButton(l).contains(x,y)){entry.cancel();state.all=!state.all;state.search.clear();state.firstRow=0;return true;}
+        if(allButton(l).contains(x,y)||(!randomize&&footerStart>=638&&panelsButton(l).contains(x,y))){
+            entry.cancel();state.all=true;
+            if(!randomize&&footerStart>=638&&panelsButton(l).contains(x,y))state.all=false;
+            state.search.clear();state.firstRow=0;return true;
+        }
         if(randomize&&(diceButton(l,false).contains(x,y)||diceButton(l,true).contains(x,y))){entry.cancel();random(diceButton(l,true).contains(x,y));return true;}
         if(!state.search.empty()&&cells.clear().contains(x,y)){state.search.clear();state.firstRow=0;return true;}
         if(!browsing()||!l.controls.contains(x,y))return false;
