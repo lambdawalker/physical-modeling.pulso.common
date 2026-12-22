@@ -4,7 +4,7 @@
     bool expanded=false,loadIR=false,standalone=false;
     double phase=0;
     int sectionIndex=0;
-    Rect modelButton()const{return {view.x+100,view.y+7,106,26};}
+    Rect modelButton()const{const auto launcher=button();return {launcher.x+93,launcher.y,106,26};}
     static constexpr const char* modelTabs[]={"Bodies","Contact","Player","Outputs","Inspect"};
     bool inspecting()const{return open&&expanded&&sectionIndex==4;}
     bool modelChange(unsigned i,float v){

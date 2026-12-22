@@ -26,33 +26,70 @@ struct InstrumentRegion {
 };
 
 struct InstrumentLayout {
+    enum Region { Header, ViewerTools, Viewer, Controls, Footer };
     int width, height;
-    Rect divider, bottomDivider, controls;
-    std::array<InstrumentRegion,4> regions;
+    bool portrait;
+    int panelSplitSpan;
+    Rect divider, bottomDivider, viewer, controlsToolbar, controls;
+    std::array<InstrumentRegion,5> regions;
 
-    InstrumentLayout(int w,int h,Rect reference,int referenceHeight,double split,double workspace)
-        :width(std::max(w,1)),height(std::max(h,1)) {
-        const int header=std::min(66,height/5);
-        const int bottom=std::clamp(int(height*workspace),header+12,std::max(header+12,height-80));
-        const int left=std::clamp(int(width*split),width/4,std::max(width/4,width-std::min(235,width/2)));
-        constexpr int gutter=10;
-        const int right=std::min(width-1,left+gutter);
-        divider={left,header,gutter,bottom-header};
+    InstrumentLayout(int w,int h,Rect reference,int referenceHeight,Rect viewerTools,Rect viewerContent,
+                     double split,double workspace)
+        :width(std::max(w,1)),height(std::max(h,1)),portrait(h>w) {
+        const int referenceWidth=reference.x+reference.w;
+        const int header=std::min({66,height/5,portrait?reference.y*width/referenceWidth+6:66});
+        constexpr int toolbarHeight=42, gutter=10;
+        const int panelTop=header+toolbarHeight;
+        constexpr int minPaneHeight=120;
+        const int minBottom=panelTop+(portrait?2*minPaneHeight+gutter+toolbarHeight:minPaneHeight);
+        const int bottom=std::clamp(int(height*workspace),minBottom,std::max(minBottom,height-80));
         bottomDivider={0,bottom,width,gutter};
-        controls={right,header,std::max(1,width-right-8),bottom-header};
+        if(portrait){
+            panelSplitSpan=bottom-panelTop-gutter-toolbarHeight;
+            const int stageHeight=std::clamp(int(panelSplitSpan*split),minPaneHeight,panelSplitSpan-minPaneHeight);
+            viewer={16,panelTop,std::max(1,width-24),stageHeight};
+            divider={viewer.x,viewer.y+viewer.h,viewer.w,gutter};
+            controlsToolbar={viewer.x,divider.y+divider.h,viewer.w,toolbarHeight};
+            const int controlsY=controlsToolbar.y+controlsToolbar.h;
+            controls={viewer.x,controlsY,viewer.w,bottom-controlsY};
+        }else{
+            panelSplitSpan=width;
+            const int left=std::clamp(int(width*split),width/4,std::max(width/4,width-std::min(235,width/2)));
+            const int right=std::min(width-1,left+gutter);
+            divider={left,panelTop,gutter,bottom-panelTop};
+            viewer={16,panelTop,std::max(1,left-16),bottom-panelTop};
+            controls={right,panelTop,std::max(1,width-right-8),bottom-panelTop};
+            controlsToolbar={controls.x,header,controls.w,toolbarHeight};
+        }
         const Rect head{0,0,reference.x+reference.w,reference.y};
-        const Rect stage{0,reference.y,reference.x,reference.h};
         const Rect footer{0,reference.y+reference.h,reference.x+reference.w,
                           referenceHeight-reference.y-reference.h};
-        regions={InstrumentRegion{head,{0,0,width,std::max(1,header)}},
-                 InstrumentRegion{stage,InstrumentRegion::fit(stage,{0,header,left,bottom-header})},
-                 InstrumentRegion{reference,{right,header,std::max(1,width-right),bottom-header}},
-                 InstrumentRegion{footer,{0,bottom+gutter,width,std::max(1,height-bottom-gutter)}}};
+        auto tools=InstrumentRegion::fit(viewerTools,{viewer.x,header,viewer.w,toolbarHeight});
+        tools.x=viewer.x;
+        Rect headBounds{0,0,width,std::max(1,header)};
+        Rect footerBounds{0,bottom+gutter,width,std::max(1,height-bottom-gutter)};
+        if(portrait){
+            headBounds=InstrumentRegion::fit(head,headBounds);
+            auto fitted=InstrumentRegion::fit(footer,footerBounds);
+            fitted.y=footerBounds.y;
+            footerBounds=fitted;
+        }
+        regions={InstrumentRegion{head,headBounds},
+                 InstrumentRegion{viewerTools,tools},
+                 InstrumentRegion{viewerContent,InstrumentRegion::fit(viewerContent,viewer.inset(1))},
+                 InstrumentRegion{reference,controls.inset(1)},
+                 InstrumentRegion{footer,footerBounds}};
+    }
+
+    void drawPanels(theme::Brush& g) const {
+        g.frame(viewer,theme::well,8);
+        g.frame(controls,theme::surface,8);
     }
 
     void drawDividers(theme::Brush& g) const {
         using namespace theme;
-        g.fill({divider.cx()-1,divider.cy()-18,3,36},muted,1);
+        if(portrait)g.fill({divider.cx()-18,divider.cy()-1,36,3},muted,1);
+        else g.fill({divider.cx()-1,divider.cy()-18,3,36},muted,1);
         g.fill({bottomDivider.cx()-22,bottomDivider.cy()-1,44,3},muted,1);
     }
 };
@@ -108,15 +145,15 @@ public:
 };
 
 struct ControlGrid {
-    Rect panel;
+    Rect panel,toolbar;
     int count;
     int columns() const {return std::max(1,(panel.w-24)/128);}
-    int rows() const {return std::max(1,(panel.h-50)/108);}
+    int rows() const {return std::max(1,(panel.h-8)/108);}
     int lastRow() const {return std::max(0,(count+columns()-1)/columns()-rows());}
-    Rect search() const {return {panel.x+58,panel.y+7,std::max(1,panel.w-95),30};}
-    Rect all() const {return {panel.x+5,panel.y+7,47,30};}
-    Rect clear() const {return {panel.x+panel.w-33,panel.y+7,26,30};}
-    Rect track() const {return {panel.x+panel.w-13,panel.y+49,7,std::max(1,panel.h-55)};}
+    Rect search() const {return {toolbar.x+58,toolbar.y+5,std::max(1,toolbar.w-95),30};}
+    Rect all() const {return {toolbar.x+5,toolbar.y+5,47,30};}
+    Rect clear() const {return {toolbar.x+toolbar.w-33,toolbar.y+5,26,30};}
+    Rect track() const {return {panel.x+panel.w-13,panel.y+8,7,std::max(1,panel.h-16)};}
     Rect thumb(int firstRow) const {
         auto r=track();
         const int height=std::max(1,r.h*rows()/(rows()+lastRow()));
@@ -124,7 +161,7 @@ struct ControlGrid {
     }
     Rect cell(int slot) const {
         const int w=(panel.w-23)/columns();
-        return {panel.x+5+w*(slot%columns()),panel.y+47+108*(slot/columns()),w-4,104};
+        return {panel.x+5+w*(slot%columns()),panel.y+6+108*(slot/columns()),w-4,104};
     }
     Dial dial(int slot,bool variation=false) const {
         const auto r=cell(slot);
@@ -132,7 +169,7 @@ struct ControlGrid {
     }
     void draw(theme::Brush& g,const ControlSearch& searchState,bool active,int firstRow) const {
         using namespace theme;
-        g.frame(panel,surface,8);
+        if(active)g.frame(panel,surface,8);
         g.button(all(),"All",active);
         auto field=search();
         g.frame(field,well,5,searchState.focused?teal:edge);
@@ -152,6 +189,9 @@ struct WorkspaceInteraction {
     enum class Handle { None, Width, Height, Scroll };
     Handle handle=Handle::None;
     double split=.58, height=.73;
+    double portraitSplit=.58, portraitHeight=.83;
+    double splitFor(bool portrait)const{return portrait?portraitSplit:split;}
+    double heightFor(bool portrait)const{return portrait?portraitHeight:height;}
     int firstRow=0;
     ControlSearch search;
     bool all=true;
@@ -166,8 +206,12 @@ struct WorkspaceInteraction {
     }
     bool move(const InstrumentLayout& layout,const ControlGrid& grid,int x,int y){
         switch(handle){
-            case Handle::Width:split=std::clamp(double(x)/layout.width,.25,.78);break;
-            case Handle::Height:height=std::clamp(double(y)/layout.height,.45,.86);break;
+            case Handle::Width:{
+                const int position=layout.portrait?y-layout.viewer.y:x;
+                (layout.portrait?portraitSplit:split)=std::clamp(double(position)/layout.panelSplitSpan,.25,.78);
+                break;
+            }
+            case Handle::Height:(layout.portrait?portraitHeight:height)=std::clamp(double(y)/layout.height,.45,.86);break;
             case Handle::Scroll:{
                 const auto track=grid.track();
                 firstRow=std::clamp(int(std::lround(double(y-track.y)*grid.lastRow()/track.h)),0,grid.lastRow());
