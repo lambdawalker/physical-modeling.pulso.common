@@ -59,13 +59,34 @@ struct InstrumentLayout {
 
 class ControlSearch {
     std::string query;
+    bool hovered=false, automatic=false;
 public:
     bool focused=false;
     bool empty() const { return query.empty(); }
     const std::string& value() const { return query; }
     void clear(){query.clear();}
+    void focus(){focused=true;automatic=false;}
+    void blur(){focused=false;automatic=false;}
+    bool point(bool overSearch){
+        hovered=overSearch;
+        if(!hovered&&automatic){blur();return true;}
+        return false;
+    }
+    bool routeKey(unsigned code,bool modified,bool editing){
+        if(modified||editing)return false;
+        if(code==27&&(focused||hovered||!empty())){
+            clear();
+            if(automatic)blur();
+            return true;
+        }
+        if(!focused){
+            if(!hovered||code<=32||code>126)return false;
+            focused=automatic=true;
+        }
+        return key(code);
+    }
     bool key(unsigned key) {
-        if(key==27||key==13){focused=false;return true;}
+        if(key==27||key==13){blur();return true;}
         if(key==8){if(!query.empty())query.pop_back();return true;}
         if(key==127){clear();return true;}
         if(key>=32&&key<=126&&query.size()<64)query+=char(key);

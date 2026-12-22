@@ -44,4 +44,20 @@ int main(){
     assert(!state.search.matches("Bell level Mix"));
     state.search.key(127);
     assert(state.search.empty());
+
+    assert(!state.search.routeKey('q',false,false));
+    state.search.point(true);
+    assert(!state.search.routeKey('q',false,true));
+    assert(!state.search.routeKey('q',true,false));
+    assert(state.search.routeKey('h',false,false));
+    assert(state.search.focused&&state.search.value()=="h");
+    assert(state.search.point(false));
+    assert(!state.search.routeKey('q',false,false));
+    assert(state.search.value()=="h");
+    state.search.focus();
+    state.search.point(true);
+    assert(!state.search.point(false));
+    assert(state.search.routeKey('z',false,false));
+    assert(state.search.value()=="hz");
+    assert(state.search.routeKey(27,false,false)&&state.search.empty());
 }
