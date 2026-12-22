@@ -157,11 +157,11 @@ public:
 struct ControlGrid {
     Rect panel,toolbar;
     int count;
+    int leadingToolbarWidth=0;
     int columns() const {return std::max(1,(panel.w-24)/128);}
     int rows() const {return std::max(1,(panel.h-8)/108);}
     int lastRow() const {return std::max(0,(count+columns()-1)/columns()-rows());}
-    Rect search() const {return {toolbar.x+58,toolbar.y+5,std::max(1,toolbar.w-95),30};}
-    Rect all() const {return {toolbar.x+5,toolbar.y+5,47,30};}
+    Rect search() const {return {toolbar.x+5+leadingToolbarWidth,toolbar.y+5,std::max(1,toolbar.w-42-leadingToolbarWidth),30};}
     Rect clear() const {return {toolbar.x+toolbar.w-33,toolbar.y+5,26,30};}
     Rect track() const {return {panel.x+panel.w-13,panel.y+8,7,std::max(1,panel.h-16)};}
     Rect thumb(int firstRow) const {
@@ -180,7 +180,6 @@ struct ControlGrid {
     void draw(theme::Brush& g,const ControlSearch& searchState,bool active,int firstRow) const {
         using namespace theme;
         if(active)g.frame(panel,surface,8);
-        g.button(all(),"All",active);
         auto field=search();
         g.frame(field,well,5,searchState.focused?teal:edge);
         std::string visible=searchState.value();
@@ -194,6 +193,25 @@ struct ControlGrid {
         }
     }
 };
+
+inline void drawDiceButton(theme::Brush& g,Rect button,bool multiple){
+    using namespace theme;
+    g.button(button,"");
+    auto die=[&](int x,int y,bool four){
+        g.fill({x-7,y-7,14,14},paper,3);
+        g.fill({x-5,y-5,3,3},ink,2);
+        g.fill({x+2,y+2,3,3},ink,2);
+        if(four){
+            g.fill({x+2,y-5,3,3},ink,2);
+            g.fill({x-5,y+2,3,3},ink,2);
+        }else g.fill({x-1,y-1,3,3},ink,2);
+    };
+    if(multiple){
+        die(button.cx()-6,button.cy()-3,true);
+        g.fill({button.cx()-1,button.cy()-5,16,16},ink,3);
+        die(button.cx()+6,button.cy()+2,false);
+    }else die(button.cx(),button.cy(),false);
+}
 
 struct WorkspaceInteraction {
     enum class Handle { None, Width, Height, Scroll };

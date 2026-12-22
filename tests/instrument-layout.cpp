@@ -11,6 +11,10 @@ int main(){
     auto initial=layout(1120,800);
     ControlGrid original{initial.controls,initial.controlsToolbar,90};
     assert(original.columns()==3&&original.rows()==4);
+    const ControlGrid withDice{initial.controls,initial.controlsToolbar,90,90};
+    assert(withDice.search().x>=initial.controlsToolbar.x+90);
+    assert(withDice.search().x+withDice.search().w<withDice.clear().x);
+    assert(withDice.search().w<original.search().w);
     state.scroll(original,-1);
     assert(state.firstRow==1);
     state.firstRow=original.lastRow();
