@@ -26,7 +26,7 @@ b.engine._pulso_transport=(...args)=>{observed=args;};
 b._onTransport({currentBar:2,currentBarStarted:-.25,tempo:120,timeSigNumerator:3,timeSigDenominator:4,playing:true});
 b._process(0,1,[],[[new Float32Array(1),new Float32Array(1)]]);
 assert.deepEqual(observed,[120,6.5,1]);b.engine._pulso_transport=transportCall;b.transport=null;
-const state=a._getState(),keys=Object.keys(state.parameterValues),key=keys[0],info=a._parameterInfo[key];
+const state=a._getState(),keys=Object.keys(state.parameterValues);
 // UI visibility must not remove hidden storage from WAM save/recall.
 let presentationReply;
 a.port.postMessage=message=>{if(message.pulsoReply===77)presentationReply=message;};
@@ -40,8 +40,11 @@ for(const [id,metadata]of Object.entries(presentation)){
  if(metadata.hidden&&!metadata.readOnly&&id in a._parameterInfo)assert(id in state.parameterValues);
 }
 assert.deepEqual(a._getState(),state);
+const key=keys.find(id=>visible[id]&&visible[id].minValue<visible[id].maxValue);assert(key);
+const info=visible[key];
 const original=state.parameterValues[key].value,changed=original===info.minValue?info.maxValue:info.minValue;
 a._setParameterValue({id:key,value:changed,normalized:false});
+assert.equal(a._getParameterValues(false,[key])[key].value,changed);
 assert.equal(b._getParameterValues(false,[key])[key].value,original);
 a._setState(state);assert.equal(a._getParameterValues(false,[key])[key].value,original);
 a._setParameterValue({id:key,value:NaN,normalized:false});assert.equal(a._getParameterValues(false,[key])[key].value,original);
