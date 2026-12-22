@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-#include "pm/ui/instrument_layout.hpp"
+#include "pm/ui/native_workspace.hpp"
 #include <cassert>
 
 int main(){
@@ -104,4 +104,60 @@ int main(){
     assert(state.search.routeKey('z',false,false));
     assert(state.search.value()=="hz");
     assert(state.search.routeKey(27,false,false)&&state.search.empty());
+
+    NativeWorkspace native({650,66,470,444},{16,84,628,80},{16,164,628,346},638,80,true);
+    Entry entry;
+    native.add({10,11,14,15,"Pitch","Body",{},50,0,100,25,32,{"%"}});
+    native.add({10,11,14,15,"Pitch","Mix",{},50,0,100,25,32,{"%"}});
+    native.add({20,-1,-1,-1,"Level","Output",{},70,0,100,100,0,{"%"}});
+    native.filter();
+    assert(native.catalog.size()==2&&native.filtered.size()==2);
+    for(auto size:{std::pair{560,520},std::pair{560,561},std::pair{650,1050},std::pair{1440,900}}){
+        native.setView({size.first,size.second},true);
+        auto l=native.layout();
+        assert(l.regions[InstrumentLayout::Footer].source.y==638);
+        assert(l.regions[InstrumentLayout::Viewer].source.h==346);
+        auto g=native.grid(l);
+        assert(g.cell(g.columns()*g.rows()-1).y+104<=l.controls.y+l.controls.h);
+        auto stage=l.regions[InstrumentLayout::Viewer];
+        native.capture(stage.destination.cx(),stage.destination.cy());
+        assert((native.point(stage.destination.cx(),stage.destination.cy(),true)==
+                std::pair{stage.localX(stage.destination.cx()),stage.localY(stage.destination.cy())}));
+        native.release();
+    }
+    native.setView({1120,800},true);
+    auto l=native.layout();auto g=native.grid(l);
+    int written=-1;float value=0;bool allDice=false;
+    auto write=[&](int id,float v){written=id;value=v;};
+    auto randomize=[&](bool all){allDice=all;};
+    auto pitch=NativeWorkspace::dial(g,0,native.catalog[0]);
+    assert(native.press(pitch.knob.cx(),pitch.knob.cy(),false,entry,write,randomize));
+    assert(native.drag==10);
+    assert(native.move(pitch.knob.cx(),pitch.knob.cy()-16,write)&&written==10&&value==60);
+    native.release();
+    {DialModifiers shift(true);
+        assert(native.press(pitch.knob.cx(),pitch.knob.cy(),false,entry,write,randomize));
+        assert(native.drag==11);
+    }
+    native.release();
+    assert(native.press(pitch.value.cx(),pitch.value.cy(),false,entry,write,randomize));
+    assert(entry.editing(10,Entry::Value));entry.cancel();
+    assert(native.press(pitch.cc.cx(),pitch.cc.cy(),false,entry,write,randomize));
+    assert(entry.editing(10,Entry::Controller));entry.cancel();
+    assert(native.scroll(pitch.knob.cx(),pitch.knob.cy(),1,true,true,write)&&written==11&&value==33);
+    assert(native.press(native.diceButton(l,true).cx(),native.diceButton(l,true).cy(),false,entry,write,randomize)&&allDice);
+    native.focusedPointer(l.controls.cx(),l.controls.cy());
+    assert(native.routeKey('p',true,false,false,entry));
+    assert(native.routeKey('p',false,false,false,entry));
+    assert(native.routeKey('i',true,false,false,entry));native.filter();
+    assert(native.filtered.size()==1);
+    assert(native.routeKey(27,true,false,false,entry));native.filter();
+    assert(native.filtered.size()==2);
+    native.blur();native.focusedPointer(5,5);
+    assert(!native.routeKey('q',true,false,false,entry));
+    native.focusedPointer(l.controls.cx(),l.controls.cy());
+    assert(!native.routeKey('q',true,false,false,entry)); // held performance note
+    assert(!native.routeKey('q',false,false,false,entry));
+    native.setView({1120,800},false);
+    assert((native.point(457,322)==std::pair{457,322}));
 }

@@ -42,13 +42,14 @@ struct InstrumentLayout {
     std::array<InstrumentRegion,5> regions;
 
     InstrumentLayout(int w,int h,Rect reference,int referenceHeight,Rect viewerTools,Rect viewerContent,
-                     double split,double workspace,bool coverScene=true)
+                     double split,double workspace,bool coverScene=true,int footerStart=0,int toolbarHeight=42)
         :width(std::max(w,1)),height(std::max(h,1)),portrait(h>w) {
         const int referenceWidth=reference.x+reference.w;
         const int header=std::min({66,height/5,portrait?reference.y*width/referenceWidth+6:66});
-        constexpr int toolbarHeight=42, gutter=10;
+        constexpr int gutter=10;
+        toolbarHeight=std::clamp(toolbarHeight,1,std::max(1,height/5));
         const int panelTop=header+toolbarHeight;
-        constexpr int minPaneHeight=120;
+        const int minPaneHeight=std::max(1,std::min(120,(height-panelTop-toolbarHeight-gutter-90)/2));
         const int minBottom=panelTop+(portrait?2*minPaneHeight+gutter+toolbarHeight:minPaneHeight);
         const int bottom=std::clamp(int(height*workspace),minBottom,std::max(minBottom,height-80));
         bottomDivider={0,bottom,width,gutter};
@@ -70,8 +71,8 @@ struct InstrumentLayout {
             controlsToolbar={controls.x,header,controls.w,toolbarHeight};
         }
         const Rect head{0,0,reference.x+reference.w,reference.y};
-        const Rect footer{0,reference.y+reference.h,reference.x+reference.w,
-                          referenceHeight-reference.y-reference.h};
+        const int footerY=footerStart?footerStart:reference.y+reference.h;
+        const Rect footer{0,footerY,reference.x+reference.w,referenceHeight-footerY};
         auto tools=InstrumentRegion::fit(viewerTools,{viewer.x,header,viewer.w,toolbarHeight});
         tools.x=viewer.x;
         Rect headBounds{0,0,width,std::max(1,header)};
