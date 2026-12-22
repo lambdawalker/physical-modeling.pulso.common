@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import {auditionNote} from './test-note.cjs';
 // Execute the real Wasm DSP and WAM processor in a minimal worklet harness.
 // This complements, and does not replace, test.cjs's real browser check.
 import fs from 'node:fs';
@@ -24,7 +25,7 @@ const state=JSON.parse(fs.readFileSync(0,'utf8'));
 async function render(base,variation){
  const p=await instance('cc-'+base+'-'+variation);p._setState(state);
  p._onMidi({bytes:[0xb0,71,base]});p._onMidi({bytes:[0xb0,72,variation]});
- const note=['Foundry','Madera'].includes(descriptor.name)?60:36;
+ const note=auditionNote(descriptor.name);
  p._onMidi({bytes:[0x90,note,110]});
  const samples=[];
  for(let block=0;block<160;block++){

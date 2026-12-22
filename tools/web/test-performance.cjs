@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+const {auditionNote}=require('./test-note.cjs');
 // Actual UI/DSP, with deterministic MIDI ports in place of physical USB hardware.
 const {chromium}=require('playwright'),http=require('node:http'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(process.argv[2]);
@@ -12,7 +13,7 @@ try{const page=await browser.newPage({viewport:{width:1280,height:1000},hasTouch
   Object.defineProperty(navigator,'requestMIDIAccess',{configurable:true,value:async options=>{window.midiRequests++;window.midiOptions=options;if(window.denyMidi)throw new DOMException('Denied','NotAllowedError');return window.midiAccess;}});
  });
  await page.goto(`http://127.0.0.1:${server.address().port}/index.html?view=html`);await page.locator('#start').click();await page.waitForFunction(()=>document.querySelector('#status').textContent==='Ready',null,{timeout:60000});
- const product=await page.locator('h1').textContent(),note=['Foundry','Madera'].includes(product)?60:36;
+ const product=await page.locator('h1').textContent(),note=auditionNote(product);
  const [base,depth]=({Foundry:['0','10'],Madera:['0','10'],Cuero:['1','8'],Dueto:['1','8'],Chispa:['0','37'],Semilla:['0','36'],Surco:['0','43']})[product];
  await page.evaluate(()=>{window.messages=[];const original=testNode.scheduleEvents.bind(testNode);testNode.scheduleEvents=(...events)=>{window.messages.push(...events.filter(e=>e.type==='wam-midi').map(e=>e.data.bytes));return original(...events);};});
  const messages=()=>page.evaluate(()=>window.messages),clear=()=>page.evaluate(()=>{window.messages=[];});

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import {auditionNote} from './test-note.cjs';
 // Execute the real Wasm DSP and WAM processor in a minimal worklet harness.
 // This complements, and does not replace, test.cjs's real browser check.
 import fs from 'node:fs';
@@ -44,7 +45,7 @@ a._setParameterValue({id:key,value:changed,normalized:false});
 assert.equal(b._getParameterValues(false,[key])[key].value,original);
 a._setState(state);assert.equal(a._getParameterValues(false,[key])[key].value,original);
 a._setParameterValue({id:key,value:NaN,normalized:false});assert.equal(a._getParameterValues(false,[key])[key].value,original);
-const note=['Foundry','Madera'].includes(descriptor.name)?60:36;
+const note=auditionNote(descriptor.name);
 a.scheduleEvents({type:'wam-midi',time:32/48000,data:{bytes:[144,note,110]}});
 const left=new Float32Array(128),right=new Float32Array(128),silent=new Float32Array(128),silentR=new Float32Array(128);
 let peak=0,frames=[];

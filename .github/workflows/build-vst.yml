@@ -107,7 +107,7 @@ jobs:
       - name: Validate CLAP audio and state
         run: |
           c++ -std=c++20 -O2 -ISource/DPF/distrho/src Source/vendor/pulso/common/tools/check_clap.cpp -ldl -o /tmp/check-clap
-          note=36; if [[ "$PRODUCT" == Foundry || "$PRODUCT" == Madera ]]; then note=60; fi
+          case "$PRODUCT" in Foundry|Madera) note=60;; Cuero) note=48;; *) note=36;; esac
           /tmp/check-clap "$(pwd)/bin/$PRODUCT-$(cat VERSION).clap" "$note" 2
           /tmp/check-clap "$(pwd)/bin/${PRODUCT}Multi-$(cat VERSION).clap" "$note"
       - name: Build and smoke-test installers
@@ -274,7 +274,7 @@ jobs:
           hdiutil detach "$mount"
           uv run scripts/check-vst3.py "$folder"
           clang++ -std=c++20 -O2 -ISource/DPF/distrho/src Source/vendor/pulso/common/tools/check_clap.cpp -o "$RUNNER_TEMP/check-clap"
-          note=36; if [[ "$PRODUCT" == Foundry || "$PRODUCT" == Madera ]]; then note=60; fi
+          case "$PRODUCT" in Foundry|Madera) note=60;; Cuero) note=48;; *) note=36;; esac
           for name in "$PRODUCT" "${PRODUCT}Multi"; do
             "$RUNNER_TEMP/check-clap" "$HOME/Library/Audio/Plug-Ins/CLAP/$name-$(cat VERSION).clap/Contents/MacOS/$name-$(cat VERSION)" "$note"
           done
@@ -310,7 +310,7 @@ jobs:
           c++ -std=c++20 -O2 -fPIC -shared -DDGL_USE_FILE_BROWSER -DDISTRHO_PLUGIN_TARGET_STATIC \
             -ISource -ISource/DPF/distrho -I"$common/include" "Source/$PRODUCT.cpp" "$common/web/bridge.cpp" -o "$RUNNER_TEMP/native.so"
           node "$common/tools/web/test-engine.mjs" "dist/web/$PRODUCT" "$RUNNER_TEMP/wasm.f32"
-          note=36; if [[ "$PRODUCT" == Foundry || "$PRODUCT" == Madera ]]; then note=60; fi
+          case "$PRODUCT" in Foundry|Madera) note=60;; Cuero) note=48;; *) note=36;; esac
           uv run "$common/tools/web/compare.py" "$RUNNER_TEMP/native.so" "$RUNNER_TEMP/wasm.f32" --note "$note"
           cd "dist/web/$PRODUCT"
           zip -qr "../../$PRODUCT-$(cat ../../../VERSION)-Web-WAM.zip" .

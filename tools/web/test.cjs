@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+const {auditionNote}=require('./test-note.cjs');
 // Real browser integration: no mocked AudioWorklet, DSP or WAM SDK.
 const {chromium}=require('playwright');
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
@@ -29,7 +30,7 @@ const server=http.createServer((req,res)=>{
             await a.audioNode.setState(state);
             const recalled=(await a.audioNode.getParameterValues(false,id))[id].value===original;
             const analyser=context.createAnalyser();analyser.fftSize=2048;a.audioNode.connect(analyser);analyser.connect(context.destination);
-            const note=['Foundry','Madera'].includes(a.descriptor.name)?60:36;
+            const note=auditionNote(a.descriptor.name);
             a.audioNode.scheduleEvents({type:'wam-midi',time:context.currentTime+.03,data:{bytes:[144,note,110]}});
             let peak=0;const data=new Float32Array(2048);
             for(let i=0;i<20;i++){await new Promise(r=>setTimeout(r,20));analyser.getFloatTimeDomainData(data);for(const v of data){if(!Number.isFinite(v))throw Error('Nonfinite audio');peak=Math.max(peak,Math.abs(v));}}

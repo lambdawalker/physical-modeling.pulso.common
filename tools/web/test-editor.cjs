@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+const {auditionNote}=require('./test-note.cjs');
 // Exercise the real native and HTML editors, Wasm DSP and browser audio.
 const {chromium}=require('playwright');
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
@@ -107,7 +108,7 @@ const server=http.createServer((req,res)=>{
   const value=page.locator(`.controls-panel .knob input[data-parameter="${tuning}"]`);const id=await value.getAttribute('data-parameter');
   const minimum=await value.getAttribute('min');await value.fill(minimum);await value.press('Enter');
   await page.waitForFunction(async({id,minimum})=>(await window.testNode.getParameterValues(false,id))[id].value===Number(minimum),{id,minimum});
-  await page.evaluate(()=>window.audioProbe.peak=0);await page.locator(`.piano button[data-midi="${['Foundry','Madera'].includes(await page.locator('h1').textContent())?60:36}"]`).click();
+  await page.evaluate(()=>window.audioProbe.peak=0);await page.locator(`.piano button[data-midi="${auditionNote(product)}"]`).click();
   await page.waitForFunction(()=>window.audioProbe.peak>1e-6);
   await page.setViewportSize({width:390,height:844});
   // ResizeObserver applies cover sizing after the viewport/layout change.
@@ -123,7 +124,7 @@ const server=http.createServer((req,res)=>{
   assert(mobile.visible.left>=-1&&mobile.visible.right<=mobile.view+1&&mobile.clipped,'The visible 3D stage fits the phone and clips its cover canvas');
   // GPU failure must leave DOM playing and parameter controls operational.
   await page.evaluate(()=>(document.querySelector('canvas').getContext('webgl2')||document.querySelector('canvas').getContext('webgl')).getExtension('WEBGL_lose_context').loseContext());
-  await page.waitForTimeout(150);await page.evaluate(()=>window.audioProbe.peak=0);await page.locator(`.piano button[data-midi="${['Foundry','Madera'].includes(await page.locator('h1').textContent())?60:36}"]`).click();
+  await page.waitForTimeout(150);await page.evaluate(()=>window.audioProbe.peak=0);await page.locator(`.piano button[data-midi="${auditionNote(product)}"]`).click();
   await page.waitForFunction(()=>window.audioProbe.peak>1e-6);
   await page.selectOption('#view','native');await page.waitForFunction(()=>!document.querySelector('#view').disabled);
   assert.equal(await page.locator('#status').textContent(),'Ready','Renderer switch failed');
