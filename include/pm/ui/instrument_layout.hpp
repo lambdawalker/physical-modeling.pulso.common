@@ -132,18 +132,18 @@ struct ControlGrid {
     }
     void draw(theme::Brush& g,const ControlSearch& searchState,bool active,int firstRow) const {
         using namespace theme;
-        g.frame(panel,well,8);
+        g.frame(panel,surface,8);
         g.button(all(),"All",active);
         auto field=search();
-        g.frame(field,surface,5,searchState.focused?teal:edge);
+        g.frame(field,well,5,searchState.focused?teal:edge);
         std::string visible=searchState.value();
         while(!visible.empty()&&g.measure(visible.c_str(),regular)>field.w-14)visible.erase(0,1);
         const char* label=searchState.empty()?(searchState.focused?"Type to search":"Search controls"):visible.c_str();
         g.text(field.x+7,field.cy()+4,label,searchState.empty()?muted:paper);
         if(!searchState.empty())g.button(clear(),"×");
         if(active&&lastRow()){
-            g.fill(track(),surface,3);
-            g.fill(thumb(firstRow),muted,3);
+            g.fill(track(),0x151a1d,3);
+            g.fill(thumb(firstRow),0x546063,3);
         }
     }
 };

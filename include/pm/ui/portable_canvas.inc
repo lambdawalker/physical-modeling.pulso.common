@@ -5,7 +5,7 @@
 // Rack editors populate the pose here. Hand drums prepare it before paint().
 #include "software_surface.inc"
 #include "web_scene.hpp"
-template<bool PreparePose>
+template<bool PreparePose, unsigned (*MapColor)(unsigned) = nullptr>
 struct PulsoSoftwareCanvas final : ui::Painter, pm::ui::SoftwareSurface {
     Buffer<uint32_t> under,backdrop;
     Buffer<float> depth;
@@ -14,14 +14,19 @@ struct PulsoSoftwareCanvas final : ui::Painter, pm::ui::SoftwareSurface {
                   {monoFont,ui::sizes[ui::mono]},{heavyFont,ui::sizes[ui::title]},
                   {heavyFont,ui::sizes[ui::smallBold]},{heavyFont,ui::sizes[ui::tiny]}};
     Mesh mesh;
+
+    static unsigned displayColor(unsigned color){
+        if constexpr(MapColor!=nullptr)return MapColor(color);
+        return color;
+    }
     void fill(ui::Rect r,unsigned color,int radius=0) override {
-        fillRect(r,color,radius);
+        fillRect(r,displayColor(color),radius);
     }
     void tint(ui::Rect r,unsigned rgb,int opacity) override {
-        tintRect(r,rgb,opacity);
+        tintRect(r,displayColor(rgb),opacity);
     }
     void line(int x,int y,int x2,int y2,unsigned color,double weight=1.5) override {
-        stroke(x,y,x2,y2,color,weight);
+        stroke(x,y,x2,y2,displayColor(color),weight);
     }
     void arc(int x,int y,int r,double from,double to,unsigned color,double weight) override {
         int n=std::max(1,int(std::ceil((to-from)*r*density*.5)));
@@ -29,7 +34,7 @@ struct PulsoSoftwareCanvas final : ui::Painter, pm::ui::SoftwareSurface {
         for(int j=1;j<=n;++j){
             double a=from+(to-from)*j/n;
             double nextX=x+r*std::cos(a),nextY=y+r*std::sin(a);
-            stroke(u,v,nextX,nextY,color,weight);
+            stroke(u,v,nextX,nextY,displayColor(color),weight);
             u=nextX;v=nextY;
         }
     }
@@ -42,7 +47,7 @@ struct PulsoSoftwareCanvas final : ui::Painter, pm::ui::SoftwareSurface {
         return int(std::lround(faces[type].width(s)/density));
     }
     void text(int x,int y,const char* s,unsigned color,ui::Type type=ui::regular) override {
-        drawText(x,y,s,color,faces[type]);
+        drawText(x,y,s,displayColor(color),faces[type]);
     }
     void resize(double scale){
         density=scale;
