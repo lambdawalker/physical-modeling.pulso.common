@@ -92,7 +92,7 @@ struct PulsoSoftwareCanvas final : ui::Painter, pm::ui::SoftwareSurface {
             }
         }
     }
-    void paint(Canvas canvas,Workshop& wk,Pose& pose,int active,bool threeD){
+    void paint(Canvas canvas,Workshop& wk,Pose& pose,int active,bool threeD,double renderDensity=0){
         if(pm::ui::browser::sceneOnly){
             if constexpr(PreparePose)wk.scene(pose);
             mesh.build(pose);pm::ui::browser::capture(mesh,ui::stage);
@@ -101,7 +101,8 @@ struct PulsoSoftwareCanvas final : ui::Painter, pm::ui::SoftwareSurface {
             }(wk);
             return;
         }
-        if(screen.data.empty()||density!=canvas.scale())resize(canvas.scale());
+        const double targetDensity=renderDensity>0?renderDensity:canvas.scale();
+        if(screen.data.empty()||density!=targetDensity)resize(targetDensity);
         wk.background(*this,active,threeD);
         if(threeD&&!wk.picking){
             if constexpr(PreparePose)wk.scene(pose);
