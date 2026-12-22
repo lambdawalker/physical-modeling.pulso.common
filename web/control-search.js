@@ -1,11 +1,50 @@
 // SPDX-License-Identifier: MIT
 // Search and input ergonomics shared by native-backed HTML instruments.
-export function bindControlSearch({root,input,clear,scope,areas,redraw,getAll,setAll,pairs,info,get,set}){
- const abort=new AbortController(),on=(el,event,fn,options={})=>el.addEventListener(event,fn,{...options,signal:abort.signal});let hover=false;
- on(input,'input',redraw);on(clear,'click',()=>{input.value='';redraw();input.focus({preventScroll:true});});
+export function bindControlSearch({root,input,clear,scope,areas,redraw,getAll,setAll,canClear=()=>true}){
+ const abort=new AbortController();
+ const on=(el,event,fn,options={})=>el.addEventListener(event,fn,{...options,signal:abort.signal});
+ const inSearchArea=target=>target instanceof Node&&areas.some(area=>area.contains(target));
+ let hovered=false,automaticFocus=false;
+
+ on(input,'input',redraw);
+ on(input,'pointerdown',()=>{automaticFocus=false;});
+ on(input,'blur',()=>{automaticFocus=false;});
+ on(clear,'click',()=>{
+  input.value='';
+  automaticFocus=false;
+  redraw();
+  input.focus({preventScroll:true});
+ });
  if(scope)on(scope,'click',()=>{setAll(!getAll());redraw();});
- for(const area of areas){on(area,'pointerenter',()=>hover=true);on(area,'pointerleave',()=>hover=false);}
- on(document,'keydown',e=>{if(e.defaultPrevented||e.isComposing||root.querySelector('dialog[open]'))return;const editing=e.target.closest?.('input,select,textarea,[contenteditable=true]');if(e.key==='Escape'&&(e.target===input||hover||input.value)&&(!editing||e.target===input)){e.preventDefault();input.value='';redraw();return;}if(!hover||editing||e.ctrlKey||e.altKey||e.metaKey||e.key.length!==1)return;e.preventDefault();e.stopPropagation();input.focus({preventScroll:true});input.value+=e.key;redraw();},{capture:true});
+
+ for(const area of areas){
+  on(area,'pointerenter',e=>{if(e.pointerType!=='touch')hovered=true;});
+  on(area,'pointerleave',e=>{
+   if(inSearchArea(e.relatedTarget))return;
+   hovered=false;
+   if(automaticFocus&&document.activeElement===input)input.blur();
+  });
+ }
+
+ on(document,'keydown',e=>{
+  if(e.defaultPrevented||e.isComposing||root.querySelector('dialog[open]'))return;
+  const editing=e.target.closest?.('input,select,textarea,[contenteditable=true]');
+  if(e.key==='Escape'&&(e.target===input||hovered||input.value)&&(!editing||e.target===input)&&canClear()){
+   e.preventDefault();
+   input.value='';
+   redraw();
+   if(automaticFocus&&document.activeElement===input)input.blur();
+   return;
+  }
+  if(!hovered||editing||e.ctrlKey||e.altKey||e.metaKey||e.key.length!==1||!e.key.trim())return;
+  e.preventDefault();
+  e.stopPropagation();
+  automaticFocus=true;
+  input.focus({preventScroll:true});
+  input.value+=e.key;
+  redraw();
+ },{capture:true});
+
  return ()=>abort.abort();
 }
 export function matchControls({entries,info,query,categories={},owners={},slot=0,count=Infinity,all=false}){
