@@ -65,6 +65,31 @@ struct SoftwareSurface {
             result|=((((bg>>b)&255)*(255-alpha)+((fg>>b)&255)*alpha+127)/255)<<b;
         return result;
     }
+    // Sample pixel centers so a cropped scene can be presented at its host
+    // panel's resolution without nearest-neighbor stair steps.
+    static void resample(Buffer<uint32_t>& input,Rect crop,Buffer<uint32_t>& output,int w,int h){
+        output.resize(w,h);
+        struct Tap { int first,second,weight; };
+        auto sample=[](int index,int length,int pixels,int offset){
+            const double at=std::clamp((index+.5)*length/pixels-.5,0.,double(length-1));
+            const int first=int(at);
+            return Tap{offset+first,offset+std::min(first+1,length-1),int(std::lround((at-first)*255))};
+        };
+        std::vector<Tap> columns;
+        columns.reserve(w);
+        for(int x=0;x<w;++x)columns.push_back(sample(x,crop.w,w,crop.x));
+        for(int y=0;y<h;++y){
+            const auto row=sample(y,crop.h,h,crop.y);
+            const auto* upper=input[row.first];
+            const auto* lower=input[row.second];
+            auto* target=output[y];
+            for(int x=0;x<w;++x){
+                const auto column=columns[x];
+                target[x]=blend(blend(upper[column.first],upper[column.second],column.weight),
+                                blend(lower[column.first],lower[column.second],column.weight),row.weight);
+            }
+        }
+    }
     void tintRect(Rect r,unsigned color,int opacity){
         int first=std::max(0,pixel(r.x)),last=std::min(screen.w,pixel(r.x+r.w));
         int end=std::min(screen.h,pixel(r.y+r.h));

@@ -6,8 +6,9 @@ COMMON_FLAGS = -std=c++20 -Wall -Wextra -Werror -O2 -fno-exceptions -fno-rtti -I
 HEADERS = $(wildcard include/pm/*/*.hpp include/pm/*/*/*.hpp)
 
 .PHONY: test compare audit graphics drag
-test: build/versioned build/surface-map build/execution-storage build/execution build/compliant-contact build/core build/adapter build/engines build/studio build/models build/contact build/cross-pickup build/owned-model
+test: build/versioned build/instrument-layout build/surface-map build/execution-storage build/execution build/compliant-contact build/core build/adapter build/engines build/studio build/models build/contact build/cross-pickup build/owned-model
 	./build/versioned
+	./build/instrument-layout
 	./build/surface-map
 	./build/execution-storage
 	./build/execution
@@ -28,6 +29,7 @@ test: build/versioned build/surface-map build/execution-storage build/execution 
 
 build/execution-storage: tests/execution-storage.cpp $(HEADERS)
 build/execution: tests/execution.cpp $(HEADERS)
+build/instrument-layout: tests/instrument-layout.cpp $(HEADERS)
 build/surface-map: tests/surface-map.cpp $(HEADERS)
 build/compliant-contact: tests/compliant-contact.cpp $(HEADERS)
 build/studio: tests/studio.cpp $(HEADERS) include/pm/ui/model_panel.inc
@@ -39,7 +41,7 @@ build/core: tests/core.cpp $(HEADERS)
 build/engines: tests/engines.cpp $(HEADERS)
 build/adapter: examples/adapter.cpp $(HEADERS)
 build/versioned: tests/versioned.cpp $(HEADERS)
-build/versioned build/core build/adapter build/engines build/studio build/models build/contact build/cross-pickup build/owned-model build/execution build/execution-storage build/compliant-contact build/surface-map:
+build/versioned build/core build/adapter build/engines build/studio build/models build/contact build/cross-pickup build/owned-model build/execution build/execution-storage build/compliant-contact build/surface-map build/instrument-layout:
 	mkdir -p build
 	$(CXX) $(CPPFLAGS) $(COMMON_FLAGS) $(CXXFLAGS) -UNDEBUG $< -o $@
 

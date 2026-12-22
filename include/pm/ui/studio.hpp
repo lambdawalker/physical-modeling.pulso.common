@@ -61,7 +61,10 @@ struct StudioPanel {
         return {-1,base+fx::microphone,base+fx::distance,base+fx::angle,
                 values.get(fx::microphone),values.get(fx::distance),values.get(fx::angle),0,4,120,85};
     }
-    Rect button()const{return {view.x+7,view.y+7,86,26};}
+    Rect launcherOverride{};
+    Rect button()const{
+        return launcherOverride.w?launcherOverride:Rect{view.x+7,view.y+7,86,26};
+    }
     static constexpr Rect close{1033,82,60,27},bypassButton{928,82,98,27};
     enum Page {strip,mics,shape,space,compare};
     static constexpr const char* tabs[]={"Strip","Mics","Shape","Space","Compare"};
