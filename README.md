@@ -22,6 +22,14 @@ make compare WORKSPACE=..
 
 Set `CXX` or `UV` to select another compiler or uv executable. Build outputs stay in `build/`. None of these commands installs a plug-in, publishes anything or changes an instrument's sources.
 
+## Responsive native editor workspace
+
+`pm/ui/instrument_layout.hpp` defines the shared portrait and landscape regions, split handles, search and scrolling control grid. `pm/ui/native_workspace.hpp` connects those regions to a product's existing logical editor and parameter catalog. Supply source rectangles for the viewer tools, scene, control panel and piano footer; configure a longer toolbar or a smaller piano footer for pair instruments. Use each product's existing parameter IDs, unit scales and variation/CC mappings in the catalog. Keep commands and specialized editing panels accessible in the legacy panel view.
+
+The native adapter owns search, pointer capture, resizing, concentric knob hit testing and Ctrl-wheel adjustment. The product still owns parameter writes, host automation gestures, camera, MIDI, profiles and the audio engine. `pm/ui/native_cairo.hpp` and `pm/ui/native_software.inc` share the two native compositors. When an execution or studio editor is open, fall back to its existing full-canvas view. The browser and standalone adapters can retain their own presentation.
+
+The native workspace geometry, search, pointer mapping, control editing and held-key routing are exercised by `make test`.
+
 ## Include what you need
 
 Add `include/` to the compiler's search path. The MIDI, routing, DSP, geometry, painting and picking headers use the standard library. File dragging and bgfx are optional integrations.
