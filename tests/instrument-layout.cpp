@@ -5,9 +5,9 @@
 int main(){
     using namespace pm::ui;
     const Rect reference{650,66,470,520};
-    constexpr Rect tools{16,84,628,42}, viewer{16,132,628,440};
+    constexpr Rect tools{16,84,628,42}, viewer{28,135,604,376}, status{16,511,628,61};
     WorkspaceInteraction state;
-    auto layout=[&](int w,int h){return InstrumentLayout(w,h,reference,800,tools,viewer,state.splitFor(h>w),state.heightFor(h>w));};
+    auto layout=[&](int w,int h){return InstrumentLayout(w,h,reference,800,tools,viewer,status,state.splitFor(h>w),state.heightFor(h>w));};
     auto initial=layout(1120,800);
     ControlGrid original{initial.controls,initial.controlsToolbar,90};
     assert(original.columns()==3&&original.rows()==4);
@@ -30,9 +30,10 @@ int main(){
         const auto next=layout(size.first,size.second);
         const auto stage=next.regions[InstrumentLayout::Viewer];
         assert(stage.destination.w>0&&stage.destination.h>0);
-        assert(std::abs(stage.destination.w/double(stage.destination.h)-628./440)<.02);
-        assert(stage.localX(stage.destination.cx())>=stage.source.cx()-2);
-        assert(stage.localY(stage.destination.cy())>=stage.source.cy()-2);
+        assert(stage.destination.w==next.viewer.w-2);
+        assert(std::abs(stage.destination.w/double(stage.destination.h)-stage.source.w/double(stage.source.h))<.02);
+        assert(std::abs(stage.localX(stage.destination.cx())-viewer.cx())<=2);
+        assert(std::abs(stage.localY(stage.destination.cy())-viewer.cy())<=2);
         assert(next.controls.x>=next.divider.x+next.divider.w);
         assert(next.controls.y+next.controls.h==next.bottomDivider.y);
         assert(next.controls.y==next.viewer.y&&next.controls.h==next.viewer.h);
@@ -58,6 +59,14 @@ int main(){
         const ControlGrid grid{vertical.controls,vertical.controlsToolbar,90};
         assert(grid.cell(grid.columns()*grid.rows()-1).y+104<=vertical.controls.y+vertical.controls.h);
     }
+    auto wide=InstrumentRegion::cover(viewer,{10,20,600,150});
+    assert(wide.source.w==viewer.w&&wide.source.h<viewer.h);
+    assert(wide.destination.w==600&&wide.destination.h==150);
+    auto tall=InstrumentRegion::cover(viewer,{10,20,160,500});
+    assert(tall.source.h==viewer.h&&tall.source.w<viewer.w);
+    assert(std::abs(tall.localX(tall.destination.cx())-viewer.cx())<=1);
+    assert(std::abs(tall.localY(tall.destination.cy())-viewer.cy())<=1);
+
     state.portraitHeight=.84;
     state.portraitSplit=.50;
     auto vertical=layout(650,1050);

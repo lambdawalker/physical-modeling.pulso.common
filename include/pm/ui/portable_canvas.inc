@@ -105,12 +105,18 @@ struct PulsoSoftwareCanvas final : ui::Painter, pm::ui::SoftwareSurface {
         wk.background(*this,active,threeD);
         if(threeD&&!wk.picking){
             if constexpr(PreparePose)wk.scene(pose);
-            scene(pose);
+            [&]<class Work>(const Work& work){
+                if constexpr(requires{work.renderPose(pose);})scene(work.renderPose(pose));
+                else scene(pose);
+            }(wk);
         }
         wk.draw(*this,pose,active>=0&&active!=4,threeD);
         float alpha=wk.opacity();
         if(alpha>0){
-            auto r=ui::caption;
+            auto r=[&]<class Work>(const Work& work){
+                if constexpr(requires{work.captionBounds();})return work.captionBounds();
+                else return ui::caption;
+            }(wk);
             int x=pixel(r.x),y=pixel(r.y);
             under.resize(pixel(r.x+r.w)-x,pixel(r.y+r.h)-y);
             for(int i=0;i<under.h;i++)std::copy_n(screen[y+i]+x,under.w,under[i]);

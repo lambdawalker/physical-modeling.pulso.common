@@ -21,20 +21,28 @@ struct InstrumentRegion {
         return {bounds.cx()-w/2,bounds.cy()-h/2,w,h};
     }
 
+    // Crop the centered source to the destination aspect ratio. Drawing and
+    // hit testing use this exact same rectangle.
+    static InstrumentRegion cover(Rect source,Rect bounds){
+        const int w=std::clamp(int(std::lround(double(source.h)*bounds.w/bounds.h)),1,source.w);
+        const int h=std::clamp(int(std::lround(double(source.w)*bounds.h/bounds.w)),1,source.h);
+        return {{source.x+(source.w-w)/2,source.y+(source.h-h)/2,w,h},bounds};
+    }
+
     int localX(int x) const {return source.x+(x-destination.x)*source.w/destination.w;}
     int localY(int y) const {return source.y+(y-destination.y)*source.h/destination.h;}
 };
 
 struct InstrumentLayout {
-    enum Region { Header, ViewerTools, Viewer, Controls, Footer };
+    enum Region { Header, ViewerTools, Viewer, ViewerStatus, Controls, Footer };
     int width, height;
     bool portrait;
     int panelSplitSpan;
     Rect divider, bottomDivider, viewer, controlsToolbar, controls;
-    std::array<InstrumentRegion,5> regions;
+    std::array<InstrumentRegion,6> regions;
 
-    InstrumentLayout(int w,int h,Rect reference,int referenceHeight,Rect viewerTools,Rect viewerContent,
-                     double split,double workspace)
+    InstrumentLayout(int w,int h,Rect reference,int referenceHeight,Rect viewerTools,Rect viewerContent,Rect viewerStatus,
+                     double split,double workspace,bool coverScene=true)
         :width(std::max(w,1)),height(std::max(h,1)),portrait(h>w) {
         const int referenceWidth=reference.x+reference.w;
         const int header=std::min({66,height/5,portrait?reference.y*width/referenceWidth+6:66});
@@ -74,9 +82,15 @@ struct InstrumentLayout {
             fitted.y=footerBounds.y;
             footerBounds=fitted;
         }
+        auto sceneBounds=viewer.inset(1);
+        const int statusHeight=std::clamp(sceneBounds.w*viewerStatus.h/viewerStatus.w,26,48);
+        sceneBounds.h-=statusHeight;
+        const Rect statusBounds{sceneBounds.x,sceneBounds.y+sceneBounds.h,sceneBounds.w,statusHeight};
         regions={InstrumentRegion{head,headBounds},
                  InstrumentRegion{viewerTools,tools},
-                 InstrumentRegion{viewerContent,InstrumentRegion::fit(viewerContent,viewer.inset(1))},
+                 coverScene?InstrumentRegion::cover(viewerContent,sceneBounds):
+                     InstrumentRegion{viewerContent,InstrumentRegion::fit(viewerContent,sceneBounds)},
+                 InstrumentRegion{viewerStatus,InstrumentRegion::fit(viewerStatus,statusBounds)},
                  InstrumentRegion{reference,controls.inset(1)},
                  InstrumentRegion{footer,footerBounds}};
     }
