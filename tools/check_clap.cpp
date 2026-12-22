@@ -55,7 +55,7 @@ int main(int argc,char** argv){
     std::vector<char> saved;clap_ostream_t output{&saved,[](const clap_ostream_t* s,const void* b,uint64_t size)->int64_t{auto& v=*static_cast<std::vector<char>*>(s->ctx);auto p=static_cast<const char*>(b);v.insert(v.end(),p,p+size);return size;}};
     assert(state->save(plugin,&output)&&!saved.empty());
     clap_param_info_t parameter{};bool found=false;
-    for(unsigned i=0;i<params->count(plugin);i++){assert(params->get_info(plugin,i,&parameter));if(!(parameter.flags&CLAP_PARAM_IS_READONLY)&&parameter.min_value<parameter.max_value){found=true;break;}}
+    for(unsigned i=0;i<params->count(plugin);i++){assert(params->get_info(plugin,i,&parameter));if(!(parameter.flags&(CLAP_PARAM_IS_READONLY|CLAP_PARAM_IS_HIDDEN))&&parameter.min_value<parameter.max_value){found=true;break;}}
     assert(found);double original;assert(params->get_value(plugin,parameter.id,&original));
     clap_event_param_value_t update{};update.header={sizeof(update),0,CLAP_CORE_EVENT_SPACE_ID,CLAP_EVENT_PARAM_VALUE,0};update.param_id=parameter.id;update.cookie=parameter.cookie;update.note_id=-1;update.port_index=update.channel=update.key=-1;update.value=original==parameter.min_value?parameter.max_value:parameter.min_value;
     Events events;events.values={&update.header};clap_output_events_t outgoing{nullptr,[](const clap_output_events_t*,const clap_event_header_t*){return true;}};
