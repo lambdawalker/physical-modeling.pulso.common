@@ -20,7 +20,7 @@ struct NativeWorkspace {
     Canvas<> canvas{1120,800};
     Rect controlsSource, toolsSource, stageSource;
     int footerStart=0, toolbarHeight=42;
-    bool visible=true, randomize=false;
+    bool visible=true, randomize=false, mapRight=false, coverScene=false;
     WorkspaceInteraction state;
     std::vector<NativeControl> catalog;
     std::vector<size_t> filtered;
@@ -39,8 +39,10 @@ struct NativeWorkspace {
         const bool portrait=canvas.h>canvas.w;
         // Fit the complete playable surface. Product picking remains in its
         // original projection, including flat strike surfaces and tools.
-        return {canvas.w,canvas.h,controlsSource,Canvas<>::height,toolsSource,stageSource,
-                state.splitFor(portrait),state.heightFor(portrait),false,footerStart,toolbarHeight};
+        InstrumentLayout result{canvas.w,canvas.h,controlsSource,Canvas<>::height,toolsSource,stageSource,
+                state.splitFor(portrait),state.heightFor(portrait),coverScene,footerStart,toolbarHeight};
+        if(mapRight)result.dockMapRight();
+        return result;
     }
     double density()const{
         if(!visible)return canvas.scale();

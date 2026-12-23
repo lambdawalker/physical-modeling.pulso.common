@@ -3,6 +3,7 @@
 
 #include "controls.hpp"
 #include <array>
+#include <vector>
 #include <cctype>
 #include <string>
 #include <string_view>
@@ -39,7 +40,8 @@ struct InstrumentLayout {
     bool portrait;
     int panelSplitSpan;
     Rect divider, bottomDivider, viewer, controlsToolbar, controls;
-    std::array<InstrumentRegion,5> regions;
+    Rect viewerToolbar;
+    std::vector<InstrumentRegion> regions;
 
     InstrumentLayout(int w,int h,Rect reference,int referenceHeight,Rect viewerTools,Rect viewerContent,
                      double split,double workspace,bool coverScene=true,int footerStart=0,int toolbarHeight=42)
@@ -74,8 +76,9 @@ struct InstrumentLayout {
         const Rect head{0,0,reference.x+reference.w,reference.y};
         const int footerY=footerStart?footerStart:reference.y+reference.h;
         const Rect footer{0,footerY,reference.x+reference.w,referenceHeight-footerY};
-        auto tools=InstrumentRegion::fit(viewerTools,{viewer.x,header,viewer.w,toolbarHeight});
-        tools.x=viewer.x;
+        viewerToolbar={viewer.x,header,viewer.w,toolbarHeight};
+        auto tools=InstrumentRegion::fit(viewerTools,viewerToolbar.inset(2));
+        tools.x=viewer.x+2;
         Rect headBounds{0,0,width,std::max(1,header)};
         Rect footerBounds{0,bottom+gutter,width,std::max(1,height-bottom-gutter)};
         if(portrait){
@@ -93,7 +96,22 @@ struct InstrumentLayout {
                  InstrumentRegion{footer,footerBounds}};
     }
 
+    // Preserve the full-width tab strip above the fixed piano and pad.
+    void dockMapRight(){
+        const auto [src,dst]=regions[Footer];
+        constexpr int pianoY=638, seam=282;
+        if(src.y>pianoY||src.w<=seam||dst.w<2)return;
+        const int top=(pianoY-src.y)*dst.h/src.h;
+        const int left=std::clamp((src.w-seam)*dst.w/src.w,1,dst.w-1);
+        regions.pop_back();
+        if(top)regions.push_back({{0,src.y,src.w,pianoY-src.y},{dst.x,dst.y,dst.w,top}});
+        const int h=src.y+src.h-pianoY;
+        regions.push_back({{seam,pianoY,src.w-seam,h},{dst.x,dst.y+top,left,dst.h-top}});
+        regions.push_back({{0,pianoY,seam,h},{dst.x+left,dst.y+top,dst.w-left,dst.h-top}});
+    }
+
     void drawPanels(theme::Brush& g) const {
+        g.frame(viewerToolbar,theme::well,5);
         g.frame(viewer,theme::well,8);
         g.frame(controls,theme::surface,8);
     }
