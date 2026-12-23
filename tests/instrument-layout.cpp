@@ -21,6 +21,26 @@ int main(){
         assert(host.point(keys.cx(),pad.cy(),true).first<0);
         assert(l.regions[InstrumentLayout::ViewerTools].destination.x>l.viewerToolbar.x);
     }
+    {
+        NativeWorkspace host{reference,tools,viewer};
+        struct Pose {float yaw=2,pitch=3,zoom=1;struct {float x=4,y=5;} pan;int note=0;} pose;
+        bool rack=true;
+        host.setView({560,870},true);
+        assert(host.orient(pose,&rack,false)&&!rack);
+        rack=true;pose.pan.x=42;pose.zoom=2;pose.note=61;
+        assert(!host.orient(pose,&rack,false)&&rack);
+        host.setView({1120,800},false);
+        assert(!host.orient(pose,&rack,false)&&pose.zoom==2);
+        host.setView({1120,800},true);
+        assert(host.orient(pose,&rack,false)&&rack&&pose.zoom==1&&pose.pan.x==4&&pose.note==61);
+        struct Simple {float yaw=1,pitch=0,zoom=1;} simple;
+        bool focus=false;
+        host.setView({600,880},true);
+        assert(host.orient(simple,&focus)&&focus);
+        simple.yaw=3;
+        host.setView({900,600},true);
+        assert(host.orient(simple,&focus)&&!focus&&simple.yaw==1);
+    }
     WorkspaceInteraction state;
     auto layout=[&](int w,int h){return InstrumentLayout(w,h,reference,800,tools,viewer,state.splitFor(h>w),state.heightFor(h>w));};
     auto initial=layout(1120,800);

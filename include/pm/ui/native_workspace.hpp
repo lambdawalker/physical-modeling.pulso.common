@@ -17,7 +17,38 @@ struct NativeControl {
 };
 
 struct NativeWorkspace {
+    static constexpr int minimumWidth=560, minimumHeight=520;
     Canvas<> canvas{1120,800};
+    // Only store camera coordinates. A pose also contains live instrument
+    // state, which must survive a rotation or a temporary modal editor.
+    struct Camera {
+        double yaw=0,pitch=0,zoom=1,x=0,y=0;
+        bool mode=false;
+        template<class Pose> void pan(Pose& p,bool save){
+            if constexpr(requires{p.pan.x;p.pan.y;}){
+                if(save){x=p.pan.x;y=p.pan.y;}
+                else {p.pan.x=x;p.pan.y=y;}
+            }
+        }
+    } landscape;
+    bool portraitCamera=false;
+    // Kits expose either a focus flag or its inverse (rack). Do not
+    // re-apply focus on every frame or override manual camera changes.
+    template<class Pose> bool orient(Pose& pose,bool* mode=nullptr,bool focused=true){
+        const bool portrait=canvas.h>canvas.w;
+        if(!visible||portrait==portraitCamera)return false;
+        portraitCamera=portrait;
+        if(portrait){
+            landscape={pose.yaw,pose.pitch,pose.zoom,0,0,mode&&*mode};
+            landscape.pan(pose,true);
+            if(mode)*mode=focused;
+        }else{
+            pose.yaw=landscape.yaw;pose.pitch=landscape.pitch;pose.zoom=landscape.zoom;
+            landscape.pan(pose,false);
+            if(mode)*mode=landscape.mode;
+        }
+        return true;
+    }
     Rect controlsSource, toolsSource, stageSource;
     int footerStart=0, toolbarHeight=42;
     bool visible=true, randomize=false, mapRight=false, coverScene=false;
@@ -55,7 +86,7 @@ struct NativeWorkspace {
         const auto d=density();
         return {std::max(1,int(std::lround(View::width*d))),std::max(1,int(std::lround(View::height*d)))};
     }
-    void setView(Canvas<> c,bool active){canvas=c;visible=active&&c.w>=560&&c.h>=520;if(!visible){state.search.point(false);state.search.blur();}}
+    void setView(Canvas<> c,bool active){canvas=c;visible=active&&c.w>=minimumWidth&&c.h>=minimumHeight;if(!visible){state.search.point(false);state.search.blur();}}
     std::pair<int,int> point(int x,int y,bool capture=false)const{
         if(!visible)return {canvas.localX(x),canvas.localY(y)};
         const auto l=layout();
