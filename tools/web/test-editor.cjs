@@ -64,6 +64,12 @@ const server=http.createServer((req,res)=>{
   assert(surfaceAudio,'Picking a visible model surface must produce audio');
   // Changing the presentation must preserve the same audio node and values.
   const beforeState=await page.evaluate(async()=>{window.originalNode=window.testNode;return window.testNode.getParameterValues(false);});
+  // A fixed legacy canvas cannot pass the portrait/landscape resize round trip.
+  const originalViewport=page.viewportSize();
+  await page.setViewportSize({width:430,height:900});
+  await page.waitForFunction(()=>{const c=document.querySelector('#viewport.native canvas');return c&&c.height>c.width&&c.clientWidth<=innerWidth&&c.getContext('2d').getImageData(20,20,1,1).data[3]===255;},null,{timeout:15000});
+  await page.setViewportSize(originalViewport);
+  await page.waitForFunction(()=>{const c=document.querySelector('#viewport.native canvas');return c&&c.width>c.height;});
   await page.selectOption('#view','html');
   await page.waitForFunction(()=>!document.querySelector('#view').disabled);
   assert.equal(await page.locator('#status').textContent(),'Ready','Renderer switch failed');
