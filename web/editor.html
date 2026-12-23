@@ -6,7 +6,7 @@
 <section class="midi-controls" aria-label="MIDI input"><button id=midi disabled aria-pressed="false">Connect MIDI</button><select id=midi-input disabled aria-label="MIDI input device"><option value=all>All MIDI inputs</option></select><span id=midi-status role=status>Web MIDI · keyboard input</span></section>
 <p id=status role=status>Native controls, physical models and 3D interaction.</p>
 <div id=viewport><canvas id=canvas width=1120 height=800 tabindex=0 aria-label="Instrument editor: playable 3D model, controls and piano"></canvas></div>
-<small class=native-help>Drag the stage to orbit, scroll to zoom. Click a value to type. Kits saved from the native Library stay in this browser. On narrow screens, scroll horizontally to reach the full editor.</small>
+<small class=native-help>Drag the stage to orbit, scroll to zoom. Click a value to type. Kits saved from the native Library stay in this browser. In portrait, the controls move below the stage. Rotate back to restore the landscape camera.</small>
 </main>
 <script type=module>
 import {connectMidiUI} from './midi-input.js';
