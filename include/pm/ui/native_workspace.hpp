@@ -139,7 +139,7 @@ struct NativeWorkspace {
             }
         }
     }
-    template<class Write,class Randomize> bool press(int x,int y,bool right,Entry& entry,Write write,Randomize random){
+    template<class Write,class Randomize> bool press(int x,int y,bool right,Entry& entry,Write write,Randomize random,bool shift=false){
         pressedControl=-1;focusedPointer(x,y);if(!visible)return false;
         const auto l=layout();if(state.beginResize(l,x,y)){entry.cancel();return true;}
         filter();const auto cells=grid(l);
@@ -164,7 +164,7 @@ struct NativeWorkspace {
                     float next=c.value+(right?-1:1);write(c.id,next>c.high?c.low:next<c.low?c.high:next);
                 }return true;
             }
-            bool outer=c.variation>=0&&dial(cells,i,c,true).contains(x,y);
+            bool outer=c.variation>=0&&(dial(cells,i,c,true).contains(x,y)||(shift&&d.knob.contains(x,y)));
             if(outer)d=dial(cells,i,c,true);else if(!d.contains(x,y))return true;
             const int target=outer?c.variation:c.id;pressedControl=target;
             if(d.start(entry,target,x,y,outer?Scale{"%"}:c.scale))return true;
