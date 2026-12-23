@@ -6,6 +6,21 @@ int main(){
     using namespace pm::ui;
     const Rect reference{650,66,470,520};
     constexpr Rect tools{16,84,628,42}, viewer{28,135,604,376};
+    for(int start:{584,590,638})for(int w:{600,1120}){
+        NativeWorkspace host{reference,tools,viewer,start};
+        host.mapRight=true;
+        host.setView({w,800},true);
+        auto l=host.layout();
+        const auto pad=l.regions.back().destination;
+        const auto keys=l.regions[l.regions.size()-2].destination;
+        assert(keys.x+keys.w==pad.x&&keys.y==pad.y);
+        assert(host.point(keys.cx(),keys.cy()).first>288);
+        auto [x,y]=host.point(pad.cx(),pad.cy());
+        assert(x>130&&x<150&&y>710&&y<730);
+        host.capture(pad.cx(),pad.cy());
+        assert(host.point(keys.cx(),pad.cy(),true).first<0);
+        assert(l.regions[InstrumentLayout::ViewerTools].destination.x>l.viewerToolbar.x);
+    }
     WorkspaceInteraction state;
     auto layout=[&](int w,int h){return InstrumentLayout(w,h,reference,800,tools,viewer,state.splitFor(h>w),state.heightFor(h>w));};
     auto initial=layout(1120,800);
