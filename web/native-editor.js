@@ -14,9 +14,19 @@ export async function mountNativeEditor(plugin,canvas,{report=console.error,onFi
   onStatus:report,onLayout,
   preRun:[module=>{module.ENV.HOME='/home/web';module.FS.mkdirTree('/home/web');module.FS.mount(module.FS.filesystems.IDBFS,{},'/home/web');module.addRunDependency('library');module.FS.syncfs(true,error=>{if(error)report(error);module.removeRunDependency('library');});}],
  });
- const width=matchMedia('(max-width:700px)').matches?840:1120,height=width*5/7;
+ let width=matchMedia('(max-width:700px)').matches?840:1120,height=width*5/7;
  canvas.width=width;canvas.height=height;editor._pulso_ui_scene_mode(Number(sceneOnly));editor._pulso_ui_init(width,height,context.sampleRate);
  let disposed=false,sceneVisible=true,sceneInView=true,lastValues,frame=0,lastFrame=0,revision=-1,image;
+ // Keep the editor and audio instance alive across window and orientation changes.
+ const resize=sceneOnly?null:new ResizeObserver(()=>{
+  const w=Math.max(560,Math.min(1600,Math.round(canvas.parentElement.clientWidth)));
+  const h=innerHeight>innerWidth?Math.max(w+1,Math.min(1600,Math.round(w*1.45))):Math.max(520,Math.round(w*5/7));
+  if(disposed||w===width&&h===height)return;
+  width=canvas.width=w;height=canvas.height=h;revision=-1;
+  editor._pulso_ui_resize(w,h);
+ });
+ resize?.observe(canvas.parentElement);
+ if(resize)on(window,'resize',()=>{resize.unobserve(canvas.parentElement);resize.observe(canvas.parentElement);});
  const visibility=sceneOnly?new IntersectionObserver(entries=>{
   // Layout can queue offscreen and onscreen transitions in one batch.
   // Apply them in order so an earlier hidden rect cannot freeze a visible stage.
@@ -65,5 +75,5 @@ export async function mountNativeEditor(plugin,canvas,{report=console.error,onFi
  on(canvas,'blur',()=>{typing.release();editor._pulso_ui_focus(0);});
  on(canvas,'focus',()=>editor._pulso_ui_focus(1));
  const syncTimer=setInterval(()=>editor.FS.syncfs(false,error=>{if(error)report(error);}),5000);
- return {editor,logicalWidth:width,update,midi,setSceneVisible(visible){visible=!!visible;if(sceneVisible===visible)return;sceneVisible=visible;typing.release();editor._pulso_ui_focus(0);if(visible)editor._pulso_ui_scene_mode(Number(sceneOnly));},addKeyboardArea:typing.add,releaseKeyboard:typing.release,piano(){pianoKeys=[];editor._pulso_ui_piano();return pianoKeys;},selectPiano:index=>!!editor._pulso_ui_piano_select(index),dispose(){visibility?.disconnect();typing.dispose();disposed=true;abort.abort();clearInterval(syncTimer);clearTimeout(snapshotTimer);cancelAnimationFrame(frame);editor._pulso_ui_focus(0);editor._pulso_ui_destroy();editor.FS.syncfs(false,error=>{if(error)report(error);});stage?.dispose();}};
+ return {editor,get logicalWidth(){return width;},update,midi,setSceneVisible(visible){visible=!!visible;if(sceneVisible===visible)return;sceneVisible=visible;typing.release();editor._pulso_ui_focus(0);if(visible)editor._pulso_ui_scene_mode(Number(sceneOnly));},addKeyboardArea:typing.add,releaseKeyboard:typing.release,piano(){pianoKeys=[];editor._pulso_ui_piano();return pianoKeys;},selectPiano:index=>!!editor._pulso_ui_piano_select(index),dispose(){visibility?.disconnect();typing.dispose();disposed=true;resize?.disconnect();abort.abort();clearInterval(syncTimer);clearTimeout(snapshotTimer);cancelAnimationFrame(frame);editor._pulso_ui_focus(0);editor._pulso_ui_destroy();editor.FS.syncfs(false,error=>{if(error)report(error);});stage?.dispose();}};
 }

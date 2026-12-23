@@ -23,6 +23,10 @@ EMSCRIPTEN_KEEPALIVE void pulso_ui_init(int width,int height,double rate){
     pulso_ui::width=width;pulso_ui::height=height;pulso_ui::rate=rate;
     editor.reset(DISTRHO::createUI());pulso_ui::dirty=true;
 }
+EMSCRIPTEN_KEEPALIVE void pulso_ui_resize(int w,int h){
+    if(!editor||pm::ui::browser::sceneOnly||w<560||h<520||w>1920||h>1920)return;
+    pulso_ui::width=w;pulso_ui::height=h;pulso_ui::dirty=true;
+}
 EMSCRIPTEN_KEEPALIVE void pulso_ui_destroy(){editor.reset();}
 EMSCRIPTEN_KEEPALIVE void pulso_ui_parameter(unsigned index,float value){if(editor)editor->parameterChanged(index,value);}
 EMSCRIPTEN_KEEPALIVE unsigned pulso_ui_frame(){
