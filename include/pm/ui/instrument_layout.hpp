@@ -111,7 +111,6 @@ struct InstrumentLayout {
     }
 
     void drawPanels(theme::Brush& g) const {
-        g.frame(viewerToolbar,theme::well,5);
         g.frame(viewer,theme::well,8);
         g.frame(controls,theme::surface,8);
     }
