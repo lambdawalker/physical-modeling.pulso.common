@@ -29,3 +29,17 @@ body[data-view=html]:has(.pulso-layout) main{max-width:1600px;margin:auto;paddin
 .pulso-layout .main-surface .surface-chart,.pulso-layout .aim-panel .surface-chart{max-height:none;width:100%;aspect-ratio:1}
 .pulso-layout .landscape-dock-host .surface-pad{max-width:310px;margin:auto}
 @media(max-width:559px){.pulso-layout .landscape-dock-host:not(:empty){display:block;flex-basis:100%;width:100%}.pulso-layout .stage-zone{height:calc(min(var(--panel-height),280px) + 34px)}.pulso-layout .stage-card{height:min(var(--panel-height),280px)}.pulso-layout .stage-zone .stage-tools{top:8px}.pulso-layout .stage-zone .stage-actions{right:70px}.pulso-layout .stage-footer>span:first-child{display:block;font-size:9px}}
+
+/* Draw inside the panel so feedback never moves its contents or splitter. */
+.pulso-layout .panel-feedback {
+ outline:2px solid transparent;
+ outline-offset:-2px;
+ transition:outline-color 180ms ease-out;
+}
+.pulso-layout .panel-feedback.panel-hover {
+ outline-color:#56dfc4;
+ transition-duration:120ms;
+}
+@media(prefers-reduced-motion:reduce){
+ .pulso-layout .panel-feedback, .pulso-layout .panel-feedback.panel-hover {transition:none}
+}

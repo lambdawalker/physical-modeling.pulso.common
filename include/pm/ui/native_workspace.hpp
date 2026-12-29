@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 #pragma once
-#include "instrument_layout.hpp"
+#include "panel_focus.hpp"
 #include <vector>
 #include <utility>
 
@@ -53,6 +53,7 @@ struct NativeWorkspace {
     int footerStart=0, toolbarHeight=42;
     bool visible=true, randomize=false, mapRight=false, coverScene=false;
     WorkspaceInteraction state;
+    PanelFocus focus;
     std::vector<NativeControl> catalog;
     std::vector<size_t> filtered;
     int drag=-1, capturedRegion=-1, pressedControl=-1;
@@ -86,7 +87,7 @@ struct NativeWorkspace {
         const auto d=density();
         return {std::max(1,int(std::lround(View::width*d))),std::max(1,int(std::lround(View::height*d)))};
     }
-    void setView(Canvas<> c,bool active){canvas=c;visible=active&&c.w>=minimumWidth&&c.h>=minimumHeight;if(!visible){state.search.point(false);state.search.blur();}}
+    void setView(Canvas<> c,bool active){canvas=c;visible=active&&c.w>=minimumWidth&&c.h>=minimumHeight;if(!visible){focus.clear();state.search.point(false);state.search.blur();}}
     std::pair<int,int> point(int x,int y,bool capture=false)const{
         if(!visible)return {canvas.localX(x),canvas.localY(y)};
         const auto l=layout();
@@ -100,10 +101,13 @@ struct NativeWorkspace {
             if(l.regions[i].destination.contains(x,y)){capturedRegion=i;break;}
     }
     void release(){drag=-1;capturedRegion=-1;pressedControl=-1;state.handle=WorkspaceInteraction::Handle::None;}
-    void blur(){release();state.search.blur();state.search.point(false);std::fill_n(performanceHeld,128,false);std::fill_n(searchHeld,128,false);}
+    void blur(){release();focus.clear();state.search.blur();state.search.point(false);std::fill_n(performanceHeld,128,false);std::fill_n(searchHeld,128,false);}
     bool focusedPointer(int x,int y){
         if(!visible)return state.search.point(false);
-        auto l=layout();return state.search.point(l.controls.contains(x,y)||l.controlsToolbar.contains(x,y));
+        const auto l=layout();
+        const bool changed=state.search.point(l.controls.contains(x,y)||l.controlsToolbar.contains(x,y));
+        if(focus.active()&&focus.hover(focus.pick(l,x,y)))return true;
+        return changed;
     }
     bool key(unsigned k,bool modified,bool find,Entry& entry){
         if(!visible)return false;
@@ -119,7 +123,11 @@ struct NativeWorkspace {
             return used;
         }
         if(code<128&&performanceHeld[code])return false;
-        if(key(k,modified,find,entry)){if(code<128)searchHeld[code]=true;return true;}
+        if(key(k,modified,find,entry)){
+            if(code>=128||!searchHeld[code])focus.pulse(PanelFocus::Controls);
+            if(code<128)searchHeld[code]=true;
+            return true;
+        }
         if(visible&&!modified&&!entry.active()&&code<128)performanceHeld[code]=true;
         return false;
     }
@@ -141,8 +149,13 @@ struct NativeWorkspace {
         return d;
     }
     void draw(theme::Brush& g,const Entry& entry){
+        const auto l=layout();
+        drawControls(g,entry,l);
+        focus.draw(g,l);
+    }
+    void drawControls(theme::Brush& g,const Entry& entry,const InstrumentLayout& l){
         using namespace theme;
-        const auto l=layout();filter();const auto cells=grid(l);
+        filter();const auto cells=grid(l);
         state.firstRow=std::clamp(state.firstRow,0,cells.lastRow());
         l.drawDividers(g);cells.draw(g,state.search,browsing(),state.firstRow);
         g.button(allButton(l),"All",state.all);

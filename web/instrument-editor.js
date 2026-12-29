@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import {bindPanelFocus} from './panel-focus.js';
 import {mountNativeEditor} from './native-editor.js';
 import {mountPiano} from './piano.js';
 import {createCCAssignment} from './cc-assignment.js';
@@ -86,6 +87,7 @@ export async function mountInstrument(plugin,root,options={},config={}){
  const panelOptions=bank=>({info,get,set,knob:id=>knob(id,bank),clearKnobs:()=>cancel(bank),action,choose,editor:()=>view.editor,report,noun,choices:()=>layout?.catalog.choices||{}});
  studio=mountStudio($('.studio-panel'),{...panelOptions(banks[1]),request:(...args)=>node.editorRequest(...args),refresh:()=>view.update(),bodyLinks:[[`${title} construction`,'Body']],contactLinks:[['Edit execution profile','Execution']],contactTitle:'Execution',contactText:'Playing motion and contact belong to each key’s execution profile. Construction and material settings belong to the instrument.',...config.studio});
  cleanup.push(()=>studio.dispose());recording=mountRecording($('.recording-panel'),panelOptions(banks[2]));cleanup.push(()=>recording.dispose());workbench=config.mountWorkbench?.($('.workbench-panel'),panelOptions(banks[3]));cleanup.push(()=>workbench?.dispose());
+ if(config.panelFocus)cleanup.push(bindPanelFocus(root));
  const searchDispose=bindControlSearch({root,input:$('input[type=search]'),clear:$('.clear-search'),scope:$('.search-scope'),areas:[$('.controls-panel'),$('.instrument-tabs')],redraw:draw,getAll:()=>all,setAll:v=>all=v,pairs,info,get,set});
  cleanup.push(searchDispose);
  const portrait=matchMedia('(max-width:900px) and (orientation:portrait)');let landscape=null,cameraReady=false,inPortrait=portrait.matches,restoring=false,cameraTimer,cameraStamp='';

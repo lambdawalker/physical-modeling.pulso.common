@@ -14,6 +14,9 @@ struct SdlWorkspace {
     template<class Panel,class Configure,class Write,class Randomize,class Select>
     bool route(SDL_Window* window,SDL_Event& e,Panel& panel,Configure configure,
                Write write,Randomize randomize,Select select,bool& dirty){
+        if(e.type==SDL_WINDOWEVENT&&e.window.event==SDL_WINDOWEVENT_LEAVE){
+            if(native.focusedPointer(-1,-1))dirty=true;
+        }
         if(e.type==SDL_WINDOWEVENT&&e.window.event==SDL_WINDOWEVENT_FOCUS_LOST){
             native.blur();dirty=true;
         }

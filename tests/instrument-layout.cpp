@@ -6,6 +6,58 @@ int main(){
     using namespace pm::ui;
     const Rect reference{650,66,470,520};
     constexpr Rect tools{16,84,628,42}, viewer{28,135,604,376};
+    // Both renderers share the same destination-pixel border pass.
+    {
+        using F=PanelFocus;
+        using namespace std::chrono_literals;
+        struct Probe {
+            int pixels=0,maxOpacity=0;
+            unsigned lastColor=0;
+            void tint(Rect r,unsigned color,int opacity){
+                pixels+=r.w*r.h;
+                maxOpacity=std::max(opacity,maxOpacity);
+                lastColor=color;
+            }
+        };
+        NativeWorkspace host{reference,tools,viewer,584};
+        host.mapRight=true;
+        assert(!host.focus.active());
+        host.focus.enable({16,584,1088,42},{288,638,816,146},{16,638,260,146});
+        for(auto size:{Canvas<>{1120,800},Canvas<>{560,830},Canvas<>{1450,730}}){
+            host.setView(size,true);
+            const auto panel=host.layout();
+            const auto boxes=host.focus.frames(panel);
+            for(int i=F::Header;i<F::Count;++i){
+                const auto r=boxes[i];
+                assert(r.w>0&&r.h>0);
+                assert(host.focus.pick(panel,r.cx(),r.cy())==i);
+            }
+            assert(host.focus.pick(panel,panel.divider.cx(),panel.divider.cy())==F::None);
+            assert(host.focus.pick(panel,panel.controlsToolbar.cx(),panel.controlsToolbar.cy())==F::Controls);
+            assert(boxes[F::Pad].x>boxes[F::Piano].x);
+            const auto t=F::Clock::now();
+            assert(host.focus.hover(F::Controls,t));
+            assert(!host.focus.hover(F::Controls,t+10ms));
+            Probe rising,steady,pressed,retrigger,quiet;
+            host.focus.draw(rising,panel,t+55ms);
+            assert(rising.pixels>0&&host.focus.moving());
+            host.focus.draw(steady,panel,t+150ms);
+            assert(steady.maxOpacity>rising.maxOpacity&&!host.focus.moving());
+            assert(steady.lastColor==theme::teal);
+            host.focus.pulse(F::Controls,t+160ms);
+            host.focus.draw(pressed,panel,t+160ms);
+            assert(pressed.lastColor==theme::amber&&host.focus.moving());
+            host.focus.pulse(F::Controls,t+350ms);
+            host.focus.draw(retrigger,panel,t+350ms);
+            assert(retrigger.maxOpacity==pressed.maxOpacity);
+            host.focus.hover(F::None,t+370ms);
+            host.focus.draw(quiet,panel,t+700ms);
+            assert(!host.focus.moving()&&quiet.pixels==0);
+            assert(host.focusedPointer(panel.controls.cx(),panel.controls.cy()));
+            host.blur();
+            assert(host.focus.hovered()==F::None&&!host.focus.moving());
+        }
+    }
     for(int start:{584,590,638})for(int w:{600,1120}){
         NativeWorkspace host{reference,tools,viewer,start};
         host.mapRight=true;
