@@ -29,6 +29,10 @@ int main(){
     ui::SurfaceMap bell{shapes[3]};assert(std::abs(bell.forward(0,.8).x-.275)<1e-12);assert(std::abs(bell.inverse(.275,.8).x)<1e-12);
     auto raw=ui::SurfaceMap{shapes[3],false}.forward(.1,.8);assert(raw.x==.1&&raw.y==.8);
     ui::SurfacePad pad;pad.box={0,0,310,310};ui::SurfacePad::State state;state.geometry=shapes[2];state.count=3;
+    assert(!pad.target(pad.plot().cx(),pad.plot().cy(),state));
+    assert(!pad.target(0,0,state));
+    auto edge=pad.target(pad.plot().cx(),pad.plot().y+3,state);
+    assert(edge&&edge->x>.99&&edge->y>.1&&edge->y<.2);
     int calls=0;ui::SurfacePad::Event last{};double a=0,b=0;
     auto write=[&](ui::SurfacePad::Event event,double x,double y){calls++;last=event;a=x;b=y;};
     auto plot=pad.plot();pad.down(plot.cx(),plot.cy(),false,state,write);assert(calls==0); // annulus hole is not a hit

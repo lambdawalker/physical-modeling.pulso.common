@@ -2,6 +2,7 @@
 #pragma once
 #include "surface_map.hpp"
 #include "controls.hpp"
+#include <optional>
 namespace pm::ui {
 // Callback-only local audition/draft widget. It never owns host parameter IDs.
 struct SurfacePad {
@@ -16,7 +17,22 @@ struct SurfacePad {
     Rect popup()const{return {box.x+34,box.y+6,std::max(120,box.w-68),118};}
     Rect closeBox()const{auto r=popup();return {r.x+r.w-22,r.y+3,18,18};}
     Dial dial(int i)const{auto r=popup();int w=r.w/3;return {{r.x+i*w+(w-42)/2,r.y+28,42,42},{r.x+i*w,r.y+78,w,24},{}};}
-    void paint(theme::Brush& g,const State& s)const {
+    // Map only the playable surface. Holes, padding and controls fall back
+    // to the current target, unlike a captured drag which clips to the edge.
+    std::optional<SurfaceMap::Point> target(int x,int y,const State& s)const{
+        auto p=plot();
+        if(!p.contains(x,y)||(settings&&popup().contains(x,y)))return {};
+        SurfaceMap map{s.geometry,physical};
+        double u=(x-p.x)/double(std::max(1,p.w-1)),v=1-(y-p.y)/double(std::max(1,p.h-1));
+        if(!map.contains(u,v))return {};
+        return map.inverse(u,v);
+    }
+    struct Marker {
+        std::optional<SurfaceMap::Point> preview;
+        double pulse=0,impact=0;
+    };
+    void paint(theme::Brush& g,const State& s)const {paint(g,s,{});}
+    void paint(theme::Brush& g,const State& s,Marker marker)const {
         using namespace theme;auto p=plot();SurfaceMap map{s.geometry,physical};
         double a=s.rotation*.017453292519943295,c=std::cos(a),sn=std::sin(a);
         for(int y=0;y<p.h;y++){
@@ -33,7 +49,20 @@ struct SurfacePad {
                 if(color!=last){if(last)g.fill({p.x+start,p.y+y,x-start,1},last);start=x;last=color;}
             }
         }
-        auto q=map.forward(s.x/127,s.y/127);g.arc(p.x+int(q.x*(p.w-1)),p.y+int((1-q.y)*(p.h-1)),5,0,SurfaceMap::tau,amber,2);
+        auto mark=[&](SurfaceMap::Point q,bool preview){
+            int x=p.x+int(std::lround(q.x*(p.w-1))),y=p.y+int(std::lround((1-q.y)*(p.h-1)));
+            bool active=preview==marker.preview.has_value();
+            double wave=active?marker.pulse:0;
+            if(preview){
+                int r=3+int(std::lround(wave));
+                g.fill({x-r,y-r,2*r+1,2*r+1},0xbfc4c8,r);
+                g.arc(x,y,r+1,0,SurfaceMap::tau,0x23282b,1);
+            }else g.arc(x,y,5+int(std::lround(2*wave)),0,SurfaceMap::tau,amber,2+wave);
+            if(active&&marker.impact>0)
+                g.arc(x,y,8+int(9*(1-marker.impact)),0,SurfaceMap::tau,amber,2.5*marker.impact);
+        };
+        mark(map.forward(s.x/127,s.y/127),false);
+        if(marker.preview)mark(map.forward(marker.preview->x,marker.preview->y),true);
         for(int i=0;i<4;i++)g.button(tool(i),"",i<2?s.rectangle==bool(i):i==2?settings:physical);
         char value[32];std::snprintf(value,sizeof value,"X %.0f",s.x);g.text(p.x+4,p.y+p.h-5,value,amber,tiny);std::snprintf(value,sizeof value,"Y %.0f",s.y);g.right(p.x+p.w-4,p.y+p.h-5,value,amber,tiny);
         auto setting=tool(2);auto settingColor=settings?ink:sand;g.line(setting.x+8,setting.y+22,setting.x+22,setting.y+8,settingColor,2);g.line(setting.x+14,setting.y+8,setting.x+22,setting.y+8,settingColor,2);g.line(setting.x+22,setting.y+8,setting.x+22,setting.y+16,settingColor,2);
@@ -56,7 +85,7 @@ struct SurfacePad {
         for(int i=0;i<4;i++)if(tool(i).contains(x,y)){if(i<2)write(Shape,i,0);else if(i==2)settings=!settings;else physical=!physical;return true;}
         for(int i=0;i<s.count;i++)if(face(i).contains(x,y)){write(Face,i,0);return true;}
         if(hitButton().contains(x,y)){write(Audition,0,0);return true;}
-        auto p=plot();if(p.contains(x,y)&&SurfaceMap{s.geometry,physical}.contains((x-p.x)/double(std::max(1,p.w-1)),1-(y-p.y)/double(std::max(1,p.h-1)))){if(right)write(Audition,0,0);else{drag=shift?1:0;originX=x;originY=y;originA=s.vx;originB=s.vy;move(x,y,s,write);}}return true;
+        if(target(x,y,s)){if(right)write(Audition,0,0);else{drag=shift?1:0;originX=x;originY=y;originA=s.vx;originB=s.vy;move(x,y,s,write);}}return true;
     }
     void up(){drag=-1;}
     template<class Write>bool scroll(int x,int y,double step,const State& s,Write write){if(!settings)return false;for(int i=0;i<3;i++)if(dial(i).contains(x,y)||dial(i).value.contains(x,y)){double value=std::clamp((i==0?s.vx:i==1?s.vy:s.rotation)+(step>0?1:-1),0.,i==2?179.:100.);if(i==2)write(Rotation,value,0);else write(Variation,i==0?value:s.vx,i==1?value:s.vy);return true;}return popup().contains(x,y);}

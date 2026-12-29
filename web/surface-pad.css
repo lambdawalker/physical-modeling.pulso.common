@@ -10,3 +10,11 @@
 .surface-popover{position:absolute;z-index:30;bottom:calc(100% + 10px);left:0;width:min(430px,calc(100vw - 24px));padding:12px;border:1px solid #655a49;border-radius:7px;background:#191c1d;box-shadow:0 12px 40px #0009}.surface-popover header{display:flex;justify-content:space-between;align-items:center;font:14px sans-serif;margin-bottom:8px}.surface-popover .surface-knobs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.surface-pad [hidden]{display:none!important}.surface-pad :focus-visible{outline:2px solid var(--teal,#44dec8);outline-offset:2px}
 
 /* Dial geometry is owned by instrument-controls.css in every panel. */
+
+.surface-preview,.surface-impact{pointer-events:none;vector-effect:non-scaling-stroke}
+.surface-preview{fill:#bfc4c8;stroke:#23282b;stroke-width:1.2}
+.surface-impact{fill:none;stroke:var(--amber,#ffc477);stroke-width:2}
+@media(prefers-reduced-motion:no-preference){
+ .surface-preview[visibility=visible],.surface-point.surface-ready{animation:surface-ready 1.25s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+ @keyframes surface-ready{50%{transform:scale(1.4);opacity:.78}}
+}
