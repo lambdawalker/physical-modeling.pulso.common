@@ -16,7 +16,7 @@ export async function mountNativeEditor(plugin,canvas,{report=console.error,onFi
  });
  let width=matchMedia('(max-width:700px)').matches?840:1120,height=width*5/7;
  canvas.width=width;canvas.height=height;editor._pulso_ui_scene_mode(Number(sceneOnly));editor._pulso_ui_init(width,height,context.sampleRate);
- let disposed=false,sceneVisible=true,sceneInView=true,lastValues,frame=0,lastFrame=0,revision=-1,image;
+ let disposed=false,pointerFrame=false,sceneVisible=true,sceneInView=true,lastValues,frame=0,lastFrame=0,revision=-1,image;
  // Keep the editor and audio instance alive across window and orientation changes.
  const resize=sceneOnly?null:new ResizeObserver(()=>{
   const w=Math.max(560,Math.min(1600,Math.round(canvas.parentElement.clientWidth)));
@@ -49,7 +49,10 @@ export async function mountNativeEditor(plugin,canvas,{report=console.error,onFi
  snapshotTimer=setTimeout(poll,100);
  const render=now=>{
   if(disposed)return;frame=requestAnimationFrame(render);
-  if(document.hidden||now-lastFrame<33)return;
+  // Present native pointer feedback on the next display refresh. Keep
+  // the normal frame limit for idle animation and the HTML editor's 3D view.
+  if(document.hidden||(!pointerFrame&&now-lastFrame<33))return;
+  pointerFrame=false;
   lastFrame=now;if(sceneOnly&&(!sceneVisible||!sceneInView)){editor._pulso_ui_idle();return;}const began=performance.now();
   const next=editor._pulso_ui_frame();
   if(sceneOnly){stage?.draw(editor);onFrame(performance.now()-began,stage?.api||'No GPU');return;}
@@ -69,7 +72,7 @@ export async function mountNativeEditor(plugin,canvas,{report=console.error,onFi
  // The canvas can lose hover without losing DOM focus. Let the editor
  // dismiss automatic search and the outline without cancelling a drag.
  on(canvas,'pointerleave',()=>{if(!sceneOnly&&pointer===null)editor._pulso_ui_motion(-1,-1,0);});
- on(canvas,'pointermove',e=>{if(pointer!==null&&pointer!==e.pointerId)return;editor._pulso_ui_motion(...point(e),mods(e));});
+ on(canvas,'pointermove',e=>{if(pointer!==null&&pointer!==e.pointerId)return;if(!sceneOnly&&pointer===null)pointerFrame=true;editor._pulso_ui_motion(...point(e),mods(e));});
  on(canvas,'pointerup',e=>{if(pointer!==e.pointerId)return;editor._pulso_ui_mouse(...point(e),[1,3,2][e.button]||1,0,mods(e));pointer=null;});
  for(const event of ['pointercancel','lostpointercapture'])on(canvas,event,()=>{if(pointer!==null){pointer=null;editor._pulso_ui_focus(0);}});
  on(canvas,'wheel',e=>{e.preventDefault();editor._pulso_ui_scroll(...point(e),-e.deltaX/100,-e.deltaY/100,mods(e));},{passive:false});

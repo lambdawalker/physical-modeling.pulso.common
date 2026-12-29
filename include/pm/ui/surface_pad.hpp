@@ -27,6 +27,21 @@ struct SurfacePad {
         if(!map.contains(u,v))return {};
         return map.inverse(u,v);
     }
+    // Preview can be composited after the cached panels at display density.
+    struct Dot {
+        int x=0,y=0,r=0;
+        Rect bounds()const{return r?Rect{x-r-3,y-r-3,2*r+7,2*r+7}:Rect{};}
+        void paint(theme::Brush& g)const{
+            if(!r)return;
+            g.fill({x-r,y-r,2*r+1,2*r+1},0xbfc4c8,r);
+            g.arc(x,y,r+1,0,SurfaceMap::tau,0x23282b,1);
+        }
+    };
+    Dot dot(const State& state,SurfaceMap::Point point,double pulse)const{
+        const auto p=plot();
+        const auto q=SurfaceMap{state.geometry,physical}.forward(point.x,point.y);
+        return {p.x+int(std::lround(q.x*(p.w-1))),p.y+int(std::lround((1-q.y)*(p.h-1))),3+int(std::lround(pulse))};
+    }
     struct Marker {
         std::optional<SurfaceMap::Point> preview;
         double pulse=0,impact=0;
@@ -54,9 +69,7 @@ struct SurfacePad {
             bool active=preview==marker.preview.has_value();
             double wave=active?marker.pulse:0;
             if(preview){
-                int r=3+int(std::lround(wave));
-                g.fill({x-r,y-r,2*r+1,2*r+1},0xbfc4c8,r);
-                g.arc(x,y,r+1,0,SurfaceMap::tau,0x23282b,1);
+                Dot{x,y,3+int(std::lround(wave))}.paint(g);
             }else g.arc(x,y,5+int(std::lround(2*wave)),0,SurfaceMap::tau,amber,2+wave);
             if(active&&marker.impact>0)
                 g.arc(x,y,8+int(9*(1-marker.impact)),0,SurfaceMap::tau,amber,2.5*marker.impact);

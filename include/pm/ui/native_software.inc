@@ -13,6 +13,20 @@ struct NativeSoftwareBrush final : theme::Brush,SoftwareSurface {
     void line(int x,int y,int u,int v,unsigned c,double w)override{stroke(x,y,u,v,c,w);}
     int measure(const char* s,Type t)override{return int(std::lround(faces[t].width(s)));}
     void text(int x,int y,const char* s,unsigned c,Type t)override{drawText(x,y,s,c,faces[t]);}
+    // Restore the few pixels under an overlay after the presenter has
+    // copied them. The next pointer event can reuse the fully composed UI.
+    Buffer<uint32_t> under;
+    template<class Overlay,class Present> void presentOverlay(const Overlay& overlay,Present present){
+        auto rect=overlay.bounds();
+        int x=std::clamp(rect.x,0,screen.w),y=std::clamp(rect.y,0,screen.h);
+        int w=std::clamp(rect.x+rect.w,x,screen.w)-x,h=std::clamp(rect.y+rect.h,y,screen.h)-y;
+        if(!w||!h){present(Rect{});return;}
+        under.resize(w,h);
+        for(int row=0;row<h;++row)std::copy_n(screen[y+row]+x,w,under[row]);
+        overlay.paint(*this);
+        present(Rect{x,y,w,h});
+        for(int row=0;row<h;++row)std::copy_n(under[row],w,screen[y+row]+x);
+    }
     Buffer<uint32_t> scaled;
     template<class Surface> void compose(NativeWorkspace& native,Surface& source,const Entry& entry){
         begin(native.canvas.w,native.canvas.h);const auto l=native.layout();l.drawPanels(*this);
