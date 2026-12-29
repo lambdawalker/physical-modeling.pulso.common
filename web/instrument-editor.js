@@ -88,8 +88,8 @@ export async function mountInstrument(plugin,root,options={},config={}){
  const panelOptions=bank=>({info,get,set,knob:id=>knob(id,bank),clearKnobs:()=>cancel(bank),action,choose,editor:()=>view.editor,report,noun,choices:()=>layout?.catalog.choices||{}});
  studio=mountStudio($('.studio-panel'),{...panelOptions(banks[1]),request:(...args)=>node.editorRequest(...args),refresh:()=>view.update(),bodyLinks:[[`${title} construction`,'Body']],contactLinks:[['Edit execution profile','Execution']],contactTitle:'Execution',contactText:'Playing motion and contact belong to each key’s execution profile. Construction and material settings belong to the instrument.',...config.studio});
  cleanup.push(()=>studio.dispose());recording=mountRecording($('.recording-panel'),panelOptions(banks[2]));cleanup.push(()=>recording.dispose());workbench=config.mountWorkbench?.($('.workbench-panel'),panelOptions(banks[3]));cleanup.push(()=>workbench?.dispose());
- if(config.iconTooltips)bindIconTooltips(root,abort.signal);
- if(config.panelFocus)cleanup.push(bindPanelFocus(root));
+ bindIconTooltips(root,abort.signal);
+ cleanup.push(bindPanelFocus(root));
  const searchDispose=bindControlSearch({root,input:$('input[type=search]'),clear:$('.clear-search'),scope:$('.search-scope'),areas:[$('.controls-panel'),$('.instrument-tabs')],redraw:draw,getAll:()=>all,setAll:v=>all=v,pairs,info,get,set});
  cleanup.push(searchDispose);
  const portrait=matchMedia('(max-width:900px) and (orientation:portrait)');let landscape=null,cameraReady=false,inPortrait=portrait.matches,restoring=false,cameraTimer,cameraStamp='';
@@ -105,8 +105,7 @@ export async function mountInstrument(plugin,root,options={},config={}){
   const focusButton=$('.focus-drum'),focusLabel=next.camera?.focus?'Show kit':`Focus ${noun}`;
   focusButton.setAttribute('aria-pressed',String(!!next.camera?.focus));
   focusButton.setAttribute('aria-label',focusLabel);
-  if(config.iconTooltips)focusButton.removeAttribute('title');
-  else focusButton.title=focusLabel;
+  focusButton.removeAttribute('title');
   $('.remove-drum').disabled=next.count<=1;$('.add-drum').disabled=next.count>=next.max;
   $('.stage-caption').textContent=`${title.toUpperCase()} ${next.slot+1} ACTIVE`;
   for(const mode of ['vibration','hands'])if(typeof next.camera?.[mode]==='boolean')$(`[data-command="${mode}"]`)?.setAttribute('aria-pressed',String(next.camera[mode]));
@@ -117,7 +116,7 @@ export async function mountInstrument(plugin,root,options={},config={}){
  }
  const dock=$('.aim-panel');
  function placeDock(){frame?.placePerformanceDock(dock,{visible:!!layout?.aim&&surfaceOptions().length>0});}
- const aim=mountSurfacePad($('.aim-panel'),{spaceStrike:config.spaceStrike,get:()=>({...layout?.aim,surfaces:surfaceOptions()}),position:(x,y)=>command('position',x,y),surface:id=>command('surface',id),variation:(x,y)=>command('variation',x,y),rotation:v=>command('rotation',v),variationShape:v=>command('variationShape',v),audition:()=>command('audition')});cleanup.push(()=>aim.dispose());
+ const aim=mountSurfacePad($('.aim-panel'),{spaceStrike:true,get:()=>({...layout?.aim,surfaces:surfaceOptions()}),position:(x,y)=>command('position',x,y),surface:id=>command('surface',id),variation:(x,y)=>command('variation',x,y),rotation:v=>command('rotation',v),variationShape:v=>command('variationShape',v),audition:()=>command('audition')});cleanup.push(()=>aim.dispose());
  view=await mountNativeEditor(plugin,$('canvas'),{...options,sceneOnly:true,onLayout:receive,onSnapshot:snapshot=>{values=snapshot;refresh();update();keyboard?.update();},onMidi:(s,k,v)=>{keyboard?.midi(s,k,v);options.onMidi?.(s,k,v);}});
  cleanup.push(()=>view.dispose());keyboard=mountPiano(root,view,plugin.descriptor.name,{configureOnKey:true});cleanup.push(()=>keyboard.dispose());profiles=config.mountExecution?.(root,view,()=>keyboard.release());cleanup.push(()=>profiles?.dispose());view.editor._pulso_ui_layout(1);frame=mountInstrumentLayout(root,{storageKey:storageKey+'-layout-v1',legacyKeys:[storageKey+'-stage-collapsed'],onVisibilityChange:visible=>view?.setSceneVisible(visible),onResize:placeDock});cleanup.push(()=>frame.dispose());receive(layout);ready=true;draw();
  let saved;try{saved=JSON.parse(localStorage.getItem(storageKey+'-camera-v1'));}catch{}landscape=valid(saved?.landscape)?saved.landscape:layout.camera;if(inPortrait&&!valid(saved?.portrait))focusPortrait();else restore(inPortrait?saved.portrait:landscape);cameraReady=true;
