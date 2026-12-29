@@ -66,6 +66,9 @@ export async function mountNativeEditor(plugin,canvas,{report=console.error,onFi
   return [u*width,v*height];};
  let pointer=null;
  on(canvas,'pointerdown',e=>{if(pointer!==null)return;e.preventDefault();pointer=e.pointerId;canvas.setPointerCapture(pointer);canvas.focus({preventScroll:true});editor._pulso_ui_mouse(...point(e),[1,3,2][e.button]||1,1,mods(e));});
+ // The canvas can lose hover without losing DOM focus. Let the editor
+ // dismiss automatic search and the outline without cancelling a drag.
+ on(canvas,'pointerleave',()=>{if(!sceneOnly&&pointer===null)editor._pulso_ui_motion(-1,-1,0);});
  on(canvas,'pointermove',e=>{if(pointer!==null&&pointer!==e.pointerId)return;editor._pulso_ui_motion(...point(e),mods(e));});
  on(canvas,'pointerup',e=>{if(pointer!==e.pointerId)return;editor._pulso_ui_mouse(...point(e),[1,3,2][e.button]||1,0,mods(e));pointer=null;});
  for(const event of ['pointercancel','lostpointercapture'])on(canvas,event,()=>{if(pointer!==null){pointer=null;editor._pulso_ui_focus(0);}});
