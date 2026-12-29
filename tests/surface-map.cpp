@@ -41,6 +41,24 @@ int main(){
     pad.settings=false;
     int calls=0;ui::SurfacePad::Event last{};double a=0,b=0;
     auto write=[&](ui::SurfacePad::Event event,double x,double y){calls++;last=event;a=x;b=y;};
+    // Dock, execution editor and expanded surface share all hit boxes.
+    for(auto box:{ui::Rect{22,644,248,134},ui::Rect{40,235,310,310},ui::Rect{40,170,580,339}}){
+        ui::SurfacePad test{box};
+        test.settings=true;
+        auto r=test.popup(),close=test.closeBox();
+        assert(r.x>=box.x+34&&r.x+r.w<=box.x+box.w-34&&r.y+r.h<=box.y+box.h);
+        assert(close.x+close.w<=r.x+r.w-6&&close.y>=r.y+6);
+        for(int i=0;i<3;++i){
+            auto label=test.dialLabel(i);
+            auto control=test.dial(i);
+            assert(label.y>=close.y+close.h+8&&label.y+label.h<=control.knob.y);
+            assert(control.knob.y+control.knob.h<control.value.y);
+            assert(control.value.y+control.value.h<=r.y+r.h-8);
+            assert(label.x>=r.x+8&&label.x+label.w<=r.x+r.w-8);
+        }
+        assert(test.down(close.cx(),close.cy(),false,state,write));
+        assert(!test.settings&&test.drag==-1&&calls==0);
+    }
     auto plot=pad.plot();pad.down(plot.cx(),plot.cy(),false,state,write);assert(calls==0); // annulus hole is not a hit
     auto target=ui::SurfaceMap{state.geometry}.forward(.25,.5);
     pad.down(plot.x+int(target.x*(plot.w-1)),plot.y+int((1-target.y)*(plot.h-1)),false,state,write);assert(last==ui::SurfacePad::Position&&std::abs(a-31.75)<1&&std::abs(b-63.5)<5);pad.up();

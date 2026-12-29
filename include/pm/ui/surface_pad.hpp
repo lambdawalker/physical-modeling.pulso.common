@@ -14,9 +14,28 @@ struct SurfacePad {
     Rect tool(int i)const{return {box.x,box.y+i*34,30,30};}
     Rect face(int i)const{return {box.x+box.w-30,box.y+i*34,30,30};}
     Rect hitButton()const{return {box.x+box.w-30,box.y+box.h-30,30,30};}
-    Rect popup()const{return {box.x+34,box.y+6,std::max(120,box.w-68),118};}
-    Rect closeBox()const{auto r=popup();return {r.x+r.w-22,r.y+3,18,18};}
-    Dial dial(int i)const{auto r=popup();int w=r.w/3;return {{r.x+i*w+(w-42)/2,r.y+28,42,42},{r.x+i*w,r.y+78,w,24},{}};}
+    // The compact dock has two 30 px tool rails. Keep the close target
+    // entirely in the header, above both the labels and the dial hit areas.
+    Rect popup()const{
+        const int w=std::min(366,box.w-72),h=std::min(156,box.h-2);
+        return {box.cx()-w/2,box.y+std::min(10,(box.h-h)/2),w,h};
+    }
+    Rect closeBox()const{
+        auto r=popup();
+        return {r.x+r.w-31,r.y+7,24,24};
+    }
+    Rect dialLabel(int i)const{
+        auto r=popup();
+        const int padding=r.w<210?8:14;
+        const int width=(r.w-2*padding)/3;
+        return {r.cx()-width*3/2+i*width,r.y+40,width,16};
+    }
+    Dial dial(int i)const{
+        auto r=popup(),label=dialLabel(i);
+        int size=std::min({48,label.w-6,r.h-92});
+        return {{label.cx()-size/2,label.y+label.h+2,size,size},
+                {label.x+1,r.y+r.h-30,label.w-2,21},{}};
+    }
     const char* tooltip(int x,int y,const char* play="Audition strike")const{
         if(!box.contains(x,y))return "";
         if(settings&&popup().contains(x,y))return closeBox().contains(x,y)?"Close variation settings":"";
@@ -92,7 +111,20 @@ struct SurfacePad {
         auto t=tool(0);g.arc(t.cx(),t.cy(),8,0,SurfaceMap::tau,s.rectangle?sand:ink,2);t=tool(1);g.frame({t.cx()-8,t.cy()-6,16,12},s.rectangle?ink:sand,1);g.fill({t.cx()-6,t.cy()-4,12,8},s.rectangle?teal:raised);
         t=tool(3);auto icon=map;icon.physical=true;for(int y=0;y<20;y++)for(int x=0;x<20;x++){double u=x/19.,v=y/19.;if(icon.contains(u,v)&&(!icon.contains(u-1./19,v)||!icon.contains(u+1./19,v)||!icon.contains(u,v-1./19)||!icon.contains(u,v+1./19)))g.fill({t.x+5+x,t.y+24-y,1,1},physical?ink:sand);}
         for(int i=0;i<s.count;i++){char label[16];std::snprintf(label,sizeof label,"S%d",i+1);g.button(face(i),label,i==s.face);}auto hit=hitButton();g.button(hit,"");g.line(hit.x+8,hit.y+23,hit.x+20,hit.y+9,amber,2);g.line(hit.x+15,hit.y+5,hit.x+25,hit.y+14,amber,5);
-        if(settings){auto r=popup();g.frame(r,backgroundColor,6);g.button(closeBox(),"x");const char* labels[]={"X variation","Y variation","Area angle"};for(int i=0;i<3;i++){auto d=dial(i);g.center({d.value.x,r.y+5,d.value.w,18},labels[i],paper,tiny);d.paint(g,Entry{},-1,i==0?s.vx:i==1?s.vy:s.rotation,0,i==2?179:100,{i==2?"deg":"%"});}}
+        if(settings){
+            const auto r=popup(),close=closeBox();
+            g.frame(r,backgroundColor,7);
+            g.text(r.x+11,close.cy()+4,"Strike variation",paper,smallBold);
+            g.button(close,"");
+            for(int sign:{-1,1})
+                g.line(close.cx()-4,close.cy()-4*sign,close.cx()+4,close.cy()+4*sign,paper,1.6);
+            g.fill({r.x+9,r.y+36,r.w-18,1},edge);
+            const char* labels[]={"X range","Y range","Angle"};
+            for(int i=0;i<3;i++){
+                g.center(dialLabel(i),labels[i],sand,r.w<210?tiny:smallBold);
+                dial(i).paint(g,Entry{},-1,i==0?s.vx:i==1?s.vy:s.rotation,0,i==2?179:100,{i==2?"deg":"%"});
+            }
+        }
     }
     template<class Write>bool move(int x,int y,const State& s,Write write){
         if(drag<0){return false;}auto p=plot();
