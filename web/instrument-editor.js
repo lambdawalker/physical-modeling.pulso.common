@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import {bindIconTooltips} from './icon-tooltips.js';
 import {bindPanelFocus} from './panel-focus.js';
 import {mountNativeEditor} from './native-editor.js';
 import {mountPiano} from './piano.js';
@@ -87,6 +88,7 @@ export async function mountInstrument(plugin,root,options={},config={}){
  const panelOptions=bank=>({info,get,set,knob:id=>knob(id,bank),clearKnobs:()=>cancel(bank),action,choose,editor:()=>view.editor,report,noun,choices:()=>layout?.catalog.choices||{}});
  studio=mountStudio($('.studio-panel'),{...panelOptions(banks[1]),request:(...args)=>node.editorRequest(...args),refresh:()=>view.update(),bodyLinks:[[`${title} construction`,'Body']],contactLinks:[['Edit execution profile','Execution']],contactTitle:'Execution',contactText:'Playing motion and contact belong to each key’s execution profile. Construction and material settings belong to the instrument.',...config.studio});
  cleanup.push(()=>studio.dispose());recording=mountRecording($('.recording-panel'),panelOptions(banks[2]));cleanup.push(()=>recording.dispose());workbench=config.mountWorkbench?.($('.workbench-panel'),panelOptions(banks[3]));cleanup.push(()=>workbench?.dispose());
+ if(config.iconTooltips)bindIconTooltips(root,abort.signal);
  if(config.panelFocus)cleanup.push(bindPanelFocus(root));
  const searchDispose=bindControlSearch({root,input:$('input[type=search]'),clear:$('.clear-search'),scope:$('.search-scope'),areas:[$('.controls-panel'),$('.instrument-tabs')],redraw:draw,getAll:()=>all,setAll:v=>all=v,pairs,info,get,set});
  cleanup.push(searchDispose);
@@ -99,7 +101,13 @@ export async function mountInstrument(plugin,root,options={},config={}){
  function remember(){if(!cameraReady||restoring||!valid(layout?.camera))return;if(!inPortrait)landscape={...layout.camera};const next=JSON.stringify({landscape,portrait:inPortrait?layout.camera:null});if(next===cameraStamp)return;cameraStamp=next;clearTimeout(cameraTimer);cameraTimer=setTimeout(saveCamera,200);}
  function receive(next){
   layout=next;profiles?.receive(next);studio.update(next.studio,next.slot,next.count);recording.update(next.recording,next.slot);workbench?.update(next.work,next.slot,next.count);remember();
-  $('.current-slot').textContent=`${title.toUpperCase()} ${next.slot+1}`;$('.focus-drum').setAttribute('aria-pressed',String(!!next.camera?.focus));$('.focus-drum').title=next.camera?.focus?'Show kit':`Focus ${noun}`;$('.focus-drum').setAttribute('aria-label',$('.focus-drum').title);$('.remove-drum').disabled=next.count<=1;$('.add-drum').disabled=next.count>=next.max;
+  $('.current-slot').textContent=`${title.toUpperCase()} ${next.slot+1}`;
+  const focusButton=$('.focus-drum'),focusLabel=next.camera?.focus?'Show kit':`Focus ${noun}`;
+  focusButton.setAttribute('aria-pressed',String(!!next.camera?.focus));
+  focusButton.setAttribute('aria-label',focusLabel);
+  if(config.iconTooltips)focusButton.removeAttribute('title');
+  else focusButton.title=focusLabel;
+  $('.remove-drum').disabled=next.count<=1;$('.add-drum').disabled=next.count>=next.max;
   $('.stage-caption').textContent=`${title.toUpperCase()} ${next.slot+1} ACTIVE`;
   for(const mode of ['vibration','hands'])if(typeof next.camera?.[mode]==='boolean')$(`[data-command="${mode}"]`)?.setAttribute('aria-pressed',String(next.camera[mode]));
   frame?.updateSlots({slots:next.slots||[],count:next.count,max:next.max,selected:next.slot,noun,canAdd:commands.count!==null&&commands.select!==null,onSelect:i=>command('select',i)});

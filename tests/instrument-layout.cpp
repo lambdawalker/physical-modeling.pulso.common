@@ -4,6 +4,29 @@
 
 int main(){
     using namespace pm::ui;
+    {
+        using namespace std::chrono_literals;
+        Tooltip tip;
+        auto t=Tooltip::Clock::now();
+        int queries=0;
+        auto label=[&](int x,int y){++queries;return x==1090&&y==780?"Play selected point":"";};
+        tip.move(1090,780,t);
+        assert(!tip.update(label,t+500ms)&&!queries);
+        tip.enabled=true;
+        tip.move(1090,780,t);
+        assert(!tip.update(label,t+300ms)&&!queries);
+        assert(tip.update(label,t+450ms)&&tip.visible()&&queries==1);
+        assert(!tip.update(label,t+600ms)&&queries==1);
+        tip.move(400,200,t+700ms);
+        assert(tip.update(label,t+710ms)&&!tip.visible());
+        tip.dismiss();
+        assert(!tip.update(label,t+2s)&&queries==1);
+        auto r=Tooltip::bounds(1090,780,180,1120,800);
+        assert(r.y+r.h<780&&r.x+r.w<1120);
+        Slots slots{{446,10,659,46},7,7};
+        assert(!*slots.tooltip(slots.cell(0).cx(),24,3));
+        assert(*slots.tooltip(slots.cell(3).cx(),24,3));
+    }
     const Rect reference{650,66,470,520};
     constexpr Rect tools{16,84,628,42}, viewer{28,135,604,376};
     // Both renderers share the same destination-pixel border pass.

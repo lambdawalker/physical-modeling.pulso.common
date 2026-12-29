@@ -33,6 +33,12 @@ int main(){
     assert(!pad.target(0,0,state));
     auto edge=pad.target(pad.plot().cx(),pad.plot().y+3,state);
     assert(edge&&edge->x>.99&&edge->y>.1&&edge->y<.2);
+    for(int i=0;i<4;++i)assert(*pad.tooltip(pad.tool(i).cx(),pad.tool(i).cy()));
+    assert(!*pad.tooltip(pad.plot().cx(),pad.plot().cy()));
+    assert(*pad.tooltip(pad.hitButton().cx(),pad.hitButton().cy()));
+    pad.settings=true;
+    assert(*pad.tooltip(pad.closeBox().cx(),pad.closeBox().cy()));
+    pad.settings=false;
     int calls=0;ui::SurfacePad::Event last{};double a=0,b=0;
     auto write=[&](ui::SurfacePad::Event event,double x,double y){calls++;last=event;a=x;b=y;};
     auto plot=pad.plot();pad.down(plot.cx(),plot.cy(),false,state,write);assert(calls==0); // annulus hole is not a hit

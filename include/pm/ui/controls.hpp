@@ -323,6 +323,16 @@ struct Slots {
         for(int i=first;i<std::min(count,first+visible);++i)if(cell(i).contains(x,y))return i;
         return -2;
     }
+    const char* tooltip(int x,int y,int used,const char* add="Add instrument")const{
+        if(!bounds.contains(x,y))return "";
+        if(count>visible){
+            if(arrow(-1).contains(x,y))return "Show previous slots";
+            if(arrow(1).contains(x,y))return "Show next slots";
+        }
+        for(int i=std::max(first,used);i<std::min(count,first+visible);++i)
+            if(cell(i).contains(x,y))return add;
+        return "";
+    }
     void arrows(theme::Brush& g)const{
         if(count<=visible)return;
         for(int d:{-1,1}){

@@ -30,6 +30,13 @@ struct PointPad {
     static constexpr Rect shape(int i,bool big){
         return big?Rect{937+52*i,85,48,30}:Rect{173,674+29*i,33,25};
     }
+    const char* tooltip(int x,int y,bool big)const{
+        if(big&&close.contains(x,y))return "Close surface point editor";
+        if(!big&&expand.contains(x,y))return "Expand surface point editor";
+        if(shape(0,big).contains(x,y))return "Use elliptical strike variation";
+        if(shape(1,big).contains(x,y))return "Use rectangular strike variation";
+        return "";
+    }
     static constexpr Rect box(int i){return {674+i*211,125,205,66};}
     static constexpr Rect slider(int i){return {box(i).x+9,158,127,27};}
     static constexpr Rect amount(int i){return {box(i).x+139,158,62,27};}

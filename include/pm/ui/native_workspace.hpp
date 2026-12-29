@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 #include "panel_focus.hpp"
+#include "tooltip.hpp"
 #include <vector>
 #include <utility>
 
@@ -54,6 +55,25 @@ struct NativeWorkspace {
     bool visible=true, randomize=false, mapRight=false, coverScene=false;
     WorkspaceInteraction state;
     PanelFocus focus;
+    Tooltip tooltip;
+    const char* randomizeOne="Randomize selected instrument";
+    const char* randomizeAll="Randomize all instruments";
+    template<class Lookup>bool updateTooltip(Lookup product){
+        return tooltip.update([&](int x,int y)->std::string{
+            if(visible){
+                auto l=layout();
+                if(l.controlsToolbar.contains(x,y)){
+                    if(randomize&&diceButton(l,false).contains(x,y))return randomizeOne;
+                    if(randomize&&diceButton(l,true).contains(x,y))return randomizeAll;
+                    if(!state.search.empty()&&grid(l).clear().contains(x,y))return "Clear search";
+                    return {};
+                }
+                if(browsing()&&l.controls.contains(x,y))return {};
+            }
+            auto [u,v]=point(x,y);
+            return product(u,v);
+        });
+    }
     std::vector<NativeControl> catalog;
     std::vector<size_t> filtered;
     int drag=-1, capturedRegion=-1, pressedControl=-1;
@@ -87,7 +107,7 @@ struct NativeWorkspace {
         const auto d=density();
         return {std::max(1,int(std::lround(View::width*d))),std::max(1,int(std::lround(View::height*d)))};
     }
-    void setView(Canvas<> c,bool active){canvas=c;visible=active&&c.w>=minimumWidth&&c.h>=minimumHeight;if(!visible){focus.clear();state.search.point(false);state.search.blur();}}
+    void setView(Canvas<> c,bool active){if(c.w!=canvas.w||c.h!=canvas.h)tooltip.dismiss();canvas=c;visible=active&&c.w>=minimumWidth&&c.h>=minimumHeight;if(!visible){focus.clear();state.search.point(false);state.search.blur();}}
     std::pair<int,int> point(int x,int y,bool capture=false)const{
         if(!visible)return {canvas.localX(x),canvas.localY(y)};
         const auto l=layout();
@@ -101,8 +121,9 @@ struct NativeWorkspace {
             if(l.regions[i].destination.contains(x,y)){capturedRegion=i;break;}
     }
     void release(){drag=-1;capturedRegion=-1;pressedControl=-1;state.handle=WorkspaceInteraction::Handle::None;}
-    void blur(){release();focus.clear();state.search.blur();state.search.point(false);std::fill_n(performanceHeld,128,false);std::fill_n(searchHeld,128,false);}
+    void blur(){tooltip.dismiss();release();focus.clear();state.search.blur();state.search.point(false);std::fill_n(performanceHeld,128,false);std::fill_n(searchHeld,128,false);}
     bool focusedPointer(int x,int y){
+        tooltip.move(x,y);
         if(!visible)return state.search.point(false);
         const auto l=layout();
         const bool changed=state.search.point(l.controls.contains(x,y)||l.controlsToolbar.contains(x,y));
@@ -116,6 +137,7 @@ struct NativeWorkspace {
         state.firstRow=0;return true;
     }
     bool routeKey(unsigned k,bool pressed,bool modified,bool find,Entry& entry){
+        if(pressed)tooltip.dismiss();
         const unsigned code=k<128?unsigned(std::tolower(int(k))):128;
         if(!pressed){
             const bool used=code<128&&searchHeld[code];
@@ -152,6 +174,7 @@ struct NativeWorkspace {
         const auto l=layout();
         drawControls(g,entry,l);
         focus.draw(g,l);
+        tooltip.paint(g,canvas,true);
     }
     void drawControls(theme::Brush& g,const Entry& entry,const InstrumentLayout& l){
         using namespace theme;
@@ -186,7 +209,7 @@ struct NativeWorkspace {
         }
     }
     template<class Write,class Randomize> bool press(int x,int y,bool right,Entry& entry,Write write,Randomize random){
-        pressedControl=-1;focusedPointer(x,y);if(!visible)return false;
+        pressedControl=-1;focusedPointer(x,y);tooltip.dismiss();if(!visible)return false;
         const auto l=layout();if(state.beginResize(l,x,y)){entry.cancel();return true;}
         filter();const auto cells=grid(l);
         if(cells.search().contains(x,y)){entry.cancel();state.search.focus();return true;}

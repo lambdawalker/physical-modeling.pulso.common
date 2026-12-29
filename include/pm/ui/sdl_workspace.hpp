@@ -40,6 +40,7 @@ struct SdlWorkspace {
         x=int(double(x)*surface->w/std::max(1,w));
         y=int(double(y)*surface->h/std::max(1,h));
         if(e.type==SDL_MOUSEWHEEL){
+            native.tooltip.dismiss();
             const auto mods=SDL_GetModState();
             if(native.scroll(x,y,e.wheel.y?e.wheel.y:e.wheel.x,mods&KMOD_CTRL,mods&KMOD_SHIFT,write)){
                 dirty=true;return true;
@@ -48,6 +49,7 @@ struct SdlWorkspace {
         }
         if(e.type==SDL_MOUSEMOTION){
             if(native.focusedPointer(x,y))dirty=true;
+            if(e.motion.state)native.tooltip.dismiss();
             if(native.move(x,y,write)){dirty=true;return true;}
             const auto local=native.point(x,y,true);
             e.motion.x=local.first;e.motion.y=local.second;return false;

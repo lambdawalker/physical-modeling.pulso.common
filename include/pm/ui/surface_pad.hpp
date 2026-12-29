@@ -17,6 +17,16 @@ struct SurfacePad {
     Rect popup()const{return {box.x+34,box.y+6,std::max(120,box.w-68),118};}
     Rect closeBox()const{auto r=popup();return {r.x+r.w-22,r.y+3,18,18};}
     Dial dial(int i)const{auto r=popup();int w=r.w/3;return {{r.x+i*w+(w-42)/2,r.y+28,42,42},{r.x+i*w,r.y+78,w,24},{}};}
+    const char* tooltip(int x,int y,const char* play="Audition strike")const{
+        if(!box.contains(x,y))return "";
+        if(settings&&popup().contains(x,y))return closeBox().contains(x,y)?"Close variation settings":"";
+        if(tool(0).contains(x,y))return "Use elliptical strike variation";
+        if(tool(1).contains(x,y))return "Use rectangular strike variation";
+        if(tool(2).contains(x,y))return settings?"Close variation settings":"Edit strike variation";
+        if(tool(3).contains(x,y))return physical?"Show square coordinate map":"Show physical surface";
+        if(hitButton().contains(x,y))return play;
+        return "";
+    }
     // Map only the playable surface. Holes, padding and controls fall back
     // to the current target, unlike a captured drag which clips to the edge.
     std::optional<SurfaceMap::Point> target(int x,int y,const State& s)const{
