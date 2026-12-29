@@ -20,6 +20,14 @@ PLATFORMS = {
 }
 
 
+def product_bundles(repo, folder):
+    """Use the product's release version for both output configurations."""
+    version = (repo / "VERSION").read_text().strip()
+    source = (repo / "Source/Makefile").read_text()
+    product = re.search(r"^PRODUCT\s*:=\s*(\w+)", source, re.MULTILINE).group(1)
+    return [folder / f"{product}{suffix}-{version}.vst3" for suffix in ("", "Multi")]
+
+
 def module_path(bundle, platform):
     directory, suffix, _, _ = PLATFORMS[platform]
     if bundle.suffix != ".vst3" or not bundle.is_dir():
@@ -83,13 +91,21 @@ def load_module(binary):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("bundles", type=Path, nargs="+")
+    parser.add_argument("bundles", type=Path, nargs="*")
+    parser.add_argument("--product-dir", type=Path, nargs=2, metavar=("REPO", "BIN"),
+                        help="Check both versioned bundles in a build directory")
     parser.add_argument("--platform", choices=PLATFORMS, default=sys.platform)
     parser.add_argument("--load", action="store_true", help="Load trusted native modules in child processes")
     parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.platform not in PLATFORMS or (args.load and args.platform != sys.platform):
         parser.error("Loading requires a matching native platform")
+    if args.product_dir:
+        if args.bundles:
+            parser.error("Pass either bundles or --product-dir")
+        args.bundles = product_bundles(*args.product_dir)
+    if not args.bundles:
+        parser.error("Expected VST3 bundles")
     for bundle in args.bundles:
         try:
             path = module_path(bundle, args.platform)
